@@ -352,7 +352,7 @@
           </div>
         </div>
 
-        <!-- Horizontal Proportional Date Timeline Scrubber -->
+        <!-- Horizontal Proportional Date Timeline Scrubber (자석 스냅) -->
         <div id="dateScrubberCard" class="bg-white dark:bg-[#181b1f] rounded-2xl p-3.5 sm:p-4 shadow-[0_2px_10px_rgba(0,0,0,0.03)] border border-gray-100 dark:border-gray-800 transition-shadow hover:shadow-[0_4px_16px_rgba(0,0,0,0.05)]">
           <div class="flex items-center justify-between gap-2 mb-3">
             <div class="flex items-center gap-2 min-w-0">
@@ -395,7 +395,7 @@
               <div id="scrubberDotsLayer" class="absolute inset-x-0 top-0 bottom-0 pointer-events-none">
                 <!-- Rendered via JS -->
               </div>
-              <!-- Interactive Range Input (Every Calendar Day from Min to Max) -->
+              <!-- Interactive Range Input (Every Calendar Day from Min to Max, Snaps to Recorded Dates) -->
               <input type="range" id="dateScrubberRange" min="0" max="0" step="1" value="0"
                 oninput="handleScrubberInput(this.value)"
                 onpointerdown="setScrubberDragging(true)"
@@ -407,7 +407,7 @@
             <!-- Date Labels (Start / Center Info / End) -->
             <div class="flex items-center justify-between text-[11px] font-medium text-gray-400 dark:text-gray-500 mt-1.5 tabular-nums gap-2">
               <span id="scrubberStartLabel">-</span>
-              <span id="scrubberHintLabel" class="text-[11px] text-gray-400 truncate text-center">실제 날짜 간격으로 표시됨 · 점을 드래그하세요</span>
+              <span id="scrubberHintLabel" class="text-[11px] text-gray-400 truncate text-center">실제 날짜 간격으로 표시됨 · 기록일에 자석처럼 붙습니다</span>
               <span id="scrubberEndLabel">-</span>
             </div>
           </div>
@@ -778,21 +778,8 @@
       return new Date(Date.UTC(y, m - 1, d));
     }
 
-    function formatDateUTC(dateObj) {
-      const y = dateObj.getUTCFullYear();
-      const m = String(dateObj.getUTCMonth() + 1).padStart(2, '0');
-      const d = String(dateObj.getUTCDate()).padStart(2, '0');
-      return `${y}-${m}-${d}`;
-    }
-
     function diffDaysUTC(a, b) {
       return Math.round((b.getTime() - a.getTime()) / 86400000);
-    }
-
-    function addDaysUTC(dateObj, days) {
-      const res = new Date(dateObj.getTime());
-      res.setUTCDate(res.getUTCDate() + days);
-      return res;
     }
 
     function loadData() {
@@ -1136,7 +1123,24 @@
       renderRecords();
     }
 
-    // Proportional Calendar Date Scrubber
+    // 가장 가까운 기록일 찾기 (자석 스냅용)
+    function findNearestRecordedDate(targetOffset) {
+      let nearestDate = scrubberRecordedDates[0];
+      let minDiff = Infinity;
+
+      scrubberRecordedDates.forEach(d => {
+        const offset = diffDaysUTC(scrubberMinDate, parseDateUTC(d));
+        const diff = Math.abs(offset - targetOffset);
+        if (diff < minDiff) {
+          minDiff = diff;
+          nearestDate = d;
+        }
+      });
+
+      return nearestDate;
+    }
+
+    // Proportional Calendar Date Scrubber (실제 간격 유지 + 기록일 자석 스냅)
     function renderDateScrubber(baseList) {
       const card = document.getElementById('dateScrubberCard');
       const range = document.getElementById('dateScrubberRange');
@@ -1168,6 +1172,11 @@
       }
       card.classList.remove('hidden');
 
+      // 필터 변경 등으로 선택된 날짜가 목록에서 사라지면 해제
+      if (selectedDateFilter && !scrubberDateMap[selectedDateFilter]) {
+        selectedDateFilter = null;
+      }
+
       const minStr = scrubberRecordedDates[0];
       const maxStr = scrubberRecordedDates[scrubberRecordedDates.length - 1];
       scrubberMinDate = parseDateUTC(minStr);
@@ -1193,23 +1202,15 @@
       if (selectedDateFilter) {
         const info = scrubberDateMap[selectedDateFilter];
         const dayNo = activeOffset + 1;
-        if (info) {
-          activeLabel.textContent = `${formatDateKorean(selectedDateFilter)} · ${info.count}건`;
-          activeLabel.className = 'text-xs font-bold px-2.5 py-0.5 rounded-full bg-[#3182f6] text-white tabular-nums truncate shadow-sm';
-          hintLabel.textContent = `시작일 기준 D+${activeOffset} (${dayNo}일차)`;
-        } else {
-          activeLabel.textContent = `${formatDateKorean(selectedDateFilter)} · 기록 없음`;
-          activeLabel.className = 'text-xs font-bold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300 tabular-nums truncate';
-          hintLabel.textContent = `시작일 기준 D+${activeOffset} (공백 구간)`;
-        }
+        activeLabel.textContent = `${formatDateKorean(selectedDateFilter)} · ${info.count}건`;
+        activeLabel.className = 'text-xs font-bold px-2.5 py-0.5 rounded-full bg-[#3182f6] text-white tabular-nums truncate shadow-sm';
+        hintLabel.textContent = `시작일 기준 D+${activeOffset} (${dayNo}일차)`;
         clearBtn.classList.remove('hidden');
         activeFill.style.width = `${pct}%`;
 
         // Floating tooltip positioning
         tooltip.style.left = `calc(${pct}% + ${(0.5 - pct / 100) * 20}px)`;
-        tooltip.textContent = info
-          ? `${formatDateShort(selectedDateFilter)} (${info.count}건)`
-          : `${formatDateShort(selectedDateFilter)} (기록 없음)`;
+        tooltip.textContent = `${formatDateShort(selectedDateFilter)} (${info.count}건)`;
         if (isScrubberDragging) {
           tooltip.classList.remove('opacity-0', '-translate-y-1');
           tooltip.classList.add('opacity-100', 'translate-y-0');
@@ -1221,7 +1222,7 @@
         activeLabel.textContent = '전체 날짜 보기';
         activeLabel.className = 'text-xs font-bold px-2.5 py-0.5 rounded-full bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300 tabular-nums truncate';
         clearBtn.classList.add('hidden');
-        hintLabel.textContent = '실제 날짜 간격으로 표시됨 · 점을 드래그하세요';
+        hintLabel.textContent = '실제 날짜 간격으로 표시됨 · 기록일에 자석처럼 붙습니다';
         activeFill.style.width = '0%';
         tooltip.classList.add('opacity-0', '-translate-y-1');
         tooltip.classList.remove('opacity-100', 'translate-y-0');
@@ -1257,11 +1258,21 @@
     }
 
     function handleScrubberInput(val) {
-      if (!scrubberMinDate) return;
+      if (!scrubberMinDate || scrubberRecordedDates.length === 0) return;
       const offset = Number(val);
       if (isNaN(offset)) return;
-      const targetDate = addDaysUTC(scrubberMinDate, offset);
-      selectedDateFilter = formatDateUTC(targetDate);
+
+      // 드래그한 위치에서 가장 가까운 기록일로 자석처럼 스냅
+      const snappedDate = findNearestRecordedDate(offset);
+      const snappedOffset = diffDaysUTC(scrubberMinDate, parseDateUTC(snappedDate));
+
+      // 슬라이더 thumb 위치도 스냅된 날짜에 즉시 고정
+      document.getElementById('dateScrubberRange').value = snappedOffset;
+
+      // 이미 같은 날짜에 붙어 있으면 불필요한 재렌더링 방지 (부드러운 드래그)
+      if (selectedDateFilter === snappedDate) return;
+
+      selectedDateFilter = snappedDate;
       renderRecords();
     }
 
