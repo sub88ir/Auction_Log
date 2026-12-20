@@ -877,84 +877,37 @@
     const GIST_CONFIG_KEY = 'auction_log_gist_cfg_v1';
     const GIST_LOG_FILE = 'auction_log_data.json';
     const GIST_CALC_FILE = 'auction_bid_calc_pro.json';
-
-    const CATEGORIES = ['전체', '입찰/잔금', '대출/이자', '명도/임차인', '법무/등기', '서류/행정', '수리/인테리어', '매도/수입', '기타'];
-    const PROPERTY_STATUSES = ['전체', '입찰준비', '명도중', '수리중', '매도중', '매도완료'];
-    const CAP_TAX_PRESETS = [6, 15, 24, 35, 38, 40, 42, 45];
-    const INTERIOR_KEYS = [
-      { key: 'bath', label: '화장실' },
-      { key: 'wallpaper', label: '도배' },
-      { key: 'paint', label: '도색' },
-      { key: 'electric', label: '전기' },
-      { key: 'kitchen', label: '부엌' },
-      { key: 'entrance', label: '신발장/중문' },
-      { key: 'etc', label: '기타' }
-    ];
-
-    const CATEGORY_COLORS = {
-      '입찰/잔금': 'bg-blue-50 text-blue-600 dark:bg-blue-950/60 dark:text-blue-400 border-blue-200/60 dark:border-blue-800/50',
-      '대출/이자': 'bg-indigo-50 text-indigo-600 dark:bg-indigo-950/60 dark:text-indigo-400 border-indigo-200/60 dark:border-indigo-800/50',
-      '명도/임차인': 'bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-400 border-amber-200/60 dark:border-amber-800/50',
-      '법무/등기': 'bg-purple-50 text-purple-600 dark:bg-purple-950/60 dark:text-purple-400 border-purple-200/60 dark:border-purple-800/50',
-      '서류/행정': 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300 border-slate-200/60 dark:border-slate-700',
-      '수리/인테리어': 'bg-orange-50 text-orange-600 dark:bg-orange-950/60 dark:text-orange-400 border-orange-200/60 dark:border-orange-800/50',
-      '매도/수입': 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-400 border-emerald-200/60 dark:border-emerald-800/50',
-      '기타': 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300 border-gray-200/60 dark:border-gray-700'
-    };
-
-    const BAR_COLORS = {
-      '입찰/잔금': 'bg-[#3182f6]',
-      '대출/이자': 'bg-indigo-500',
-      '명도/임차인': 'bg-amber-500',
-      '법무/등기': 'bg-purple-500',
-      '서류/행정': 'bg-slate-500',
-      '수리/인테리어': 'bg-orange-500',
-      '기타': 'bg-gray-400'
-    };
-
-    const DEFAULT_RATES = {
-      acqTaxRate: 2.0,
-      financeRate: 2.0,
-      brokerageRate: 0.4,
-      loanRate: 70,
-      capGainsTaxRate: 6
-    };
+    const SCHEMA_VERSION = 3;
 
     let currentAppMode = localStorage.getItem('auction_suite_mode') || 'log';
 
     function uid(prefix = 'id') {
-      return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+      return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
     }
 
-    function fmt(num) {
+    function formatNumber(num) {
       return Math.round(Number(num || 0)).toLocaleString('ko-KR');
     }
 
-    function parseNum(str) {
-      const cleaned = String(str || '').replace(/[^0-9.-]/g, '');
-      const n = Number(cleaned);
-      return Number.isFinite(n) ? n : 0;
-    }
-
-    function krUnit(num) {
-      const n = Math.round(Number(num) || 0);
-      if (n === 0) return '0원';
+    function formatMan(num) {
+      const n = Number(num || 0);
       const sign = n < 0 ? '-' : '';
       const abs = Math.abs(n);
-      const eok = Math.floor(abs / 100000000);
-      const man = Math.round((abs % 100000000) / 10000);
-      if (eok > 0 && man > 0) return `${sign}${eok}억 ${man.toLocaleString('ko-KR')}만원`;
-      if (eok > 0) return `${sign}${eok}억원`;
-      if (man > 0) return `${sign}${man.toLocaleString('ko-KR')}만원`;
-      return `${sign}${abs.toLocaleString('ko-KR')}원`;
+      if (abs >= 100000000) {
+        const eok = Math.floor(abs / 100000000);
+        const man = Math.round((abs % 100000000) / 10000);
+        return `${sign}${eok}억${man > 0 ? ' ' + man.toLocaleString('ko-KR') + '만' : ''}`;
+      }
+      if (abs >= 10000) {
+        return `${sign}${Math.round(abs / 10000).toLocaleString('ko-KR')}만`;
+      }
+      return `${sign}${Math.round(abs).toLocaleString('ko-KR')}원`;
     }
 
-    function escapeHTML(str) {
-      return String(str || '')
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;');
+    function parseNum(val) {
+      const cleaned = String(val ?? '').replace(/[^0-9.-]/g, '');
+      const n = Number(cleaned);
+      return Number.isFinite(n) ? n : 0;
     }
 
     function formatDateKorean(dateStr) {
@@ -986,6 +939,21 @@
       return Math.round((b.getTime() - a.getTime()) / 86400000);
     }
 
+    function escapeHTML(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function refreshIcons() {
+      if (window.lucide && typeof window.lucide.createIcons === 'function') {
+        window.lucide.createIcons();
+      }
+    }
+
     function showToast(msg) {
       const el = document.getElementById('toast');
       if (!el) return;
@@ -994,11 +962,12 @@
       void el.offsetWidth;
       el.classList.add('animate-toast');
       clearTimeout(window._toastTimer);
-      window._toastTimer = setTimeout(() => el.classList.add('hidden'), 2500);
+      window._toastTimer = setTimeout(() => el.classList.add('hidden'), 2600);
     }
 
-    function customDialog({ title = '알림', message = '', mode = 'alert', defaultValue = '' }) {
-      return new Promise(resolve => {
+    // 커스텀 모달 (alert / confirm / prompt 대체)
+    function showCustomDialog({ title = '알림', message = '', mode = 'alert', defaultValue = '', placeholder = '', confirmText = '확인', cancelText = '취소' }) {
+      return new Promise((resolve) => {
         const modal = document.getElementById('customDialogModal');
         const titleEl = document.getElementById('cdTitle');
         const msgEl = document.getElementById('cdMessage');
@@ -1008,10 +977,14 @@
 
         titleEl.textContent = title;
         msgEl.textContent = message;
+        confirmBtn.textContent = confirmText;
+        cancelBtn.textContent = cancelText;
 
         if (mode === 'prompt') {
           inputEl.classList.remove('hidden');
           inputEl.value = defaultValue;
+          inputEl.placeholder = placeholder;
+          setTimeout(() => inputEl.focus(), 60);
         } else {
           inputEl.classList.add('hidden');
         }
@@ -1020,127 +993,25 @@
         modal.classList.remove('hidden');
         modal.classList.add('flex');
 
-        if (mode === 'prompt') {
-          setTimeout(() => { inputEl.focus(); inputEl.select(); }, 60);
-        }
-
         const cleanup = (val) => {
           modal.classList.add('hidden');
           modal.classList.remove('flex');
-          cancelBtn.onclick = null;
           confirmBtn.onclick = null;
+          cancelBtn.onclick = null;
           inputEl.onkeydown = null;
           resolve(val);
         };
 
-        cancelBtn.onclick = () => cleanup(mode === 'prompt' ? null : false);
         confirmBtn.onclick = () => cleanup(mode === 'prompt' ? inputEl.value : true);
+        cancelBtn.onclick = () => cleanup(mode === 'prompt' ? null : false);
         inputEl.onkeydown = (e) => {
-          if (e.key === 'Enter') cleanup(inputEl.value);
+          if (e.key === 'Enter') { e.preventDefault(); cleanup(inputEl.value); }
           if (e.key === 'Escape') cleanup(null);
         };
       });
     }
 
-    // 마우스 추적 스포트라이트 호버
-    document.addEventListener('pointermove', (e) => {
-      const card = e.target.closest?.('.spotlight-card');
-      if (!card) return;
-      const rect = card.getBoundingClientRect();
-      card.style.setProperty('--mx', `${e.clientX - rect.left}px`);
-      card.style.setProperty('--my', `${e.clientY - rect.top}px`);
-    }, { passive: true });
-
-    // 전역 버튼 클릭 리플 파동
-    document.addEventListener('pointerdown', (e) => {
-      const btn = e.target.closest?.('button');
-      if (!btn || btn.classList.contains('no-press')) return;
-      const rect = btn.getBoundingClientRect();
-      if (rect.width === 0 || rect.height === 0) return;
-      const computedPos = getComputedStyle(btn).position;
-      if (computedPos === 'static') btn.style.position = 'relative';
-      btn.style.overflow = 'hidden';
-
-      const wave = document.createElement('span');
-      const size = Math.max(rect.width, rect.height) * 0.7;
-      wave.className = 'ripple-wave ' + (btn.classList.contains('text-white') ? '' : 'ripple-wave-dark');
-      wave.style.width = `${size}px`;
-      wave.style.height = `${size}px`;
-      wave.style.left = `${e.clientX - rect.left - size / 2}px`;
-      wave.style.top = `${e.clientY - rect.top - size / 2}px`;
-      btn.appendChild(wave);
-      setTimeout(() => wave.remove(), 600);
-    }, { passive: true });
-
-    // 골드 컨페티 파티클 엔진
-    const confettiParticles = [];
-    let confettiRunning = false;
-
-    function triggerConfetti(originX = window.innerWidth / 2, originY = window.innerHeight * 0.4, colors = ['#f59e0b', '#fbbf24', '#3182f6', '#10b981', '#ffffff']) {
-      const canvas = document.getElementById('confettiCanvas');
-      if (!canvas) return;
-      canvas.width = window.innerWidth;
-      canvas.height = window.innerHeight;
-
-      for (let i = 0; i < 64; i++) {
-        const angle = (Math.random() * Math.PI * 2);
-        const speed = 4 + Math.random() * 10;
-        confettiParticles.push({
-          x: originX,
-          y: originY,
-          vx: Math.cos(angle) * speed,
-          vy: Math.sin(angle) * speed - 4.5,
-          size: 5 + Math.random() * 6,
-          color: colors[Math.floor(Math.random() * colors.length)],
-          rot: Math.random() * Math.PI * 2,
-          vRot: (Math.random() - 0.5) * 0.3,
-          life: 1,
-          decay: 0.014 + Math.random() * 0.012
-        });
-      }
-
-      if (!confettiRunning) {
-        confettiRunning = true;
-        requestAnimationFrame(stepConfetti);
-      }
-    }
-
-    function stepConfetti() {
-      const canvas = document.getElementById('confettiCanvas');
-      const ctx = canvas.getContext('2d');
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-      for (let i = confettiParticles.length - 1; i >= 0; i--) {
-        const p = confettiParticles[i];
-        p.x += p.vx;
-        p.y += p.vy;
-        p.vy += 0.28;
-        p.vx *= 0.985;
-        p.rot += p.vRot;
-        p.life -= p.decay;
-
-        if (p.life <= 0) {
-          confettiParticles.splice(i, 1);
-          continue;
-        }
-        ctx.save();
-        ctx.globalAlpha = Math.max(0, p.life);
-        ctx.translate(p.x, p.y);
-        ctx.rotate(p.rot);
-        ctx.fillStyle = p.color;
-        ctx.fillRect(-p.size / 2, -p.size / 3, p.size, p.size * 0.6);
-        ctx.restore();
-      }
-
-      if (confettiParticles.length > 0) {
-        requestAnimationFrame(stepConfetti);
-      } else {
-        confettiRunning = false;
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
-      }
-    }
-
-    // 테마
+    // 다크모드 초기화 & 전환
     function initTheme() {
       const saved = localStorage.getItem('auction_log_theme');
       if (saved === 'dark' || (!saved && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
@@ -1151,12 +1022,165 @@
     function toggleTheme() {
       const isDark = document.documentElement.classList.toggle('dark');
       localStorage.setItem('auction_log_theme', isDark ? 'dark' : 'light');
+      refreshIcons();
+    }
+
+    // 전역 버튼 클릭 리플 효과
+    document.addEventListener('click', (e) => {
+      const btn = e.target.closest('button');
+      if (!btn || btn.classList.contains('no-press')) return;
+      const rect = btn.getBoundingClientRect();
+      const size = Math.max(rect.width, rect.height);
+      const wave = document.createElement('span');
+      const isLightBtn = btn.className.includes('bg-white') || btn.className.includes('bg-gray-100') || btn.className.includes('bg-blue-50');
+      wave.className = `ripple-wave ${isLightBtn ? 'ripple-wave-dark' : ''}`;
+      wave.style.width = `${size}px`;
+      wave.style.height = `${size}px`;
+      wave.style.left = `${e.clientX - rect.left - size / 2}px`;
+      wave.style.top = `${e.clientY - rect.top - size / 2}px`;
+      const prevPos = getComputedStyle(btn).position;
+      if (prevPos === 'static') btn.style.position = 'relative';
+      btn.style.overflow = 'hidden';
+      btn.appendChild(wave);
+      setTimeout(() => wave.remove(), 580);
+    });
+
+    // 마우스 추적 스포트라이트 호버
+    document.addEventListener('pointermove', (e) => {
+      const card = e.target.closest('.spotlight-card');
+      if (!card) return;
+      const rect = card.getBoundingClientRect();
+      card.style.setProperty('--mx', `${e.clientX - rect.left}px`);
+      card.style.setProperty('--my', `${e.clientY - rect.top}px`);
+    });
+
+    // 골드 컨페티(폭죽) 파티클 엔진
+    const confettiParticles = [];
+    let confettiAnimating = false;
+    function fireConfetti(x = window.innerWidth / 2, y = window.innerHeight * 0.35, count = 46) {
+      const canvas = document.getElementById('confettiCanvas');
+      if (!canvas) return;
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+      const colors = ['#f59e0b', '#fbbf24', '#3b82f6', '#10b981', '#ec4899', '#fde68a'];
+      for (let i = 0; i < count; i++) {
+        const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.4;
+        const speed = 4 + Math.random() * 8;
+        confettiParticles.push({
+          x, y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed - 3.5,
+          size: 5 + Math.random() * 6,
+          color: colors[i % colors.length],
+          rot: Math.random() * Math.PI * 2,
+          vRot: (Math.random() - 0.5) * 0.25,
+          alpha: 1,
+          life: 55 + Math.random() * 35
+        });
+      }
+      if (!confettiAnimating) {
+        confettiAnimating = true;
+        requestAnimationFrame(stepConfetti);
+      }
+    }
+
+    function stepConfetti() {
+      const canvas = document.getElementById('confettiCanvas');
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      for (let i = confettiParticles.length - 1; i >= 0; i--) {
+        const p = confettiParticles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += 0.22;
+        p.vx *= 0.985;
+        p.rot += p.vRot;
+        p.life -= 1;
+        p.alpha = Math.max(0, p.life / 70);
+        if (p.life <= 0) {
+          confettiParticles.splice(i, 1);
+          continue;
+        }
+        ctx.save();
+        ctx.globalAlpha = p.alpha;
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rot);
+        ctx.fillStyle = p.color;
+        ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.65);
+        ctx.restore();
+      }
+      if (confettiParticles.length > 0) {
+        requestAnimationFrame(stepConfetti);
+      } else {
+        confettiAnimating = false;
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+      }
+    }
+
+    // 앱 모드 전환 (경매일지 <-> 입찰가 계산기)
+    function switchAppMode(mode) {
+      currentAppMode = mode;
+      localStorage.setItem('auction_suite_mode', mode);
+      const isLog = mode === 'log';
+
+      document.getElementById('logView').classList.toggle('hidden', !isLog);
+      document.getElementById('calcView').classList.toggle('hidden', isLog);
+
+      const activeDesk = 'flex items-center gap-2 px-5 py-2 rounded-xl text-sm font-extrabold bg-white dark:bg-[#1e2430] text-[#3182f6] dark:text-blue-400 shadow-sm';
+      const idleDesk = 'flex items-center gap-2 px-5 py-2 rounded-xl text-sm font-bold text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white';
+      document.getElementById('navLogBtn').className = isLog ? activeDesk : idleDesk;
+      document.getElementById('navCalcBtn').className = !isLog ? activeDesk : idleDesk;
+
+      const activeMob = 'flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-extrabold bg-white dark:bg-[#1e2430] text-[#3182f6] dark:text-blue-400 shadow-sm';
+      const idleMob = 'flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-bold text-gray-500 dark:text-gray-400';
+      document.getElementById('mobNavLogBtn').className = isLog ? activeMob : idleMob;
+      document.getElementById('mobNavCalcBtn').className = !isLog ? activeMob : idleMob;
+
+      document.getElementById('headerPrimaryBtnText').textContent = isLog ? '기록 추가' : '새 물건 추가';
+
+      if (isLog) {
+        renderLogAll();
+      } else {
+        document.getElementById('headerSubtitle').textContent = '사건번호별 입찰가 옵션 비교 · 최종 입찰가 확정';
+        renderCalc(true);
+      }
+      refreshIcons();
+    }
+
+    function handleHeaderPrimaryAction() {
+      if (currentAppMode === 'log') openRecordModal();
+      else addCaseGroup();
     }
 
     // =========================================================================
-    // 2. 파트 1 데이터 및 상태: 경매일지 (Auction Log)
+    // 2. PART 1: 부동산 경매 일지 (AUCTION LOG)
     // =========================================================================
+    const LOG_CATEGORIES = ['전체', '입찰/잔금', '대출/이자', '명도/임차인', '법무/등기', '서류/행정', '수리/인테리어', '매도/수입', '기타'];
+    const PROPERTY_STATUSES = ['전체', '입찰준비', '명도중', '수리중', '매도중', '매도완료'];
+
+    const CATEGORY_COLORS = {
+      '입찰/잔금': 'bg-blue-50 text-blue-600 dark:bg-blue-950/60 dark:text-blue-400 border-blue-200/60 dark:border-blue-800/50',
+      '대출/이자': 'bg-indigo-50 text-indigo-600 dark:bg-indigo-950/60 dark:text-indigo-400 border-indigo-200/60 dark:border-indigo-800/50',
+      '명도/임차인': 'bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-400 border-amber-200/60 dark:border-amber-800/50',
+      '법무/등기': 'bg-purple-50 text-purple-600 dark:bg-purple-950/60 dark:text-purple-400 border-purple-200/60 dark:border-purple-800/50',
+      '서류/행정': 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300 border-slate-200/60 dark:border-slate-700',
+      '수리/인테리어': 'bg-orange-50 text-orange-600 dark:bg-orange-950/60 dark:text-orange-400 border-orange-200/60 dark:border-orange-800/50',
+      '매도/수입': 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-400 border-emerald-200/60 dark:border-emerald-800/50',
+      '기타': 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300 border-gray-200/60 dark:border-gray-700'
+    };
+
+    const BAR_COLORS = {
+      '입찰/잔금': 'bg-[#3182f6]',
+      '대출/이자': 'bg-indigo-500',
+      '명도/임차인': 'bg-amber-500',
+      '법무/등기': 'bg-purple-500',
+      '서류/행정': 'bg-slate-500',
+      '수리/인테리어': 'bg-orange-500',
+      '기타': 'bg-gray-400'
+    };
+
     const SAMPLE_LOG_DATA = {
+      schemaVersion: SCHEMA_VERSION,
       activePropertyId: 'prop_2025_10251',
       properties: [
         {
@@ -1173,36 +1197,16 @@
         { id: 'r3', propertyId: 'prop_2025_10251', date: '2026-01-12', category: '입찰/잔금', title: '입찰보증금 (2025타경10251)', amount: -17570000, note: '' },
         { id: 'r4', propertyId: 'prop_2025_10251', date: '2026-01-12', category: '입찰/잔금', title: '낙찰 (238,888,888원)', amount: 0, note: '- 임차인 현관에 포스트잇 붙여 연락처 남김\n- 관리사무소 방문하여 임차인 연락처 획득 및 미납관리비 재확인' },
         { id: 'r5', propertyId: 'prop_2025_10251', date: '2026-01-13', category: '대출/이자', title: '대출 중개인 연락', amount: 0, note: '- 필요 서류 리스트 문자로 전달받음' },
-        { id: 'r6', propertyId: 'prop_2025_10251', date: '2026-01-14', category: '대출/이자', title: '대출 중개인 필요서류 제출', amount: 0, note: '- 24년 카드사용내역 (홈택스연말정산용)\n- 24년 소득금액 증명원\n- 건강보험자격득실원\n- 25년 카드사용내역 (카드사)\n- 신분증 사본 및 신용정보동의서' },
-        { id: 'r7', propertyId: 'prop_2025_10251', date: '2026-01-14', category: '서류/행정', title: '전입세대확인서 발급 및 사건기록 열람', amount: 0, note: '- 주민센터 방문하여 전입세대확인서 발급받음\n- 전자소송 사건등록하여 사건기록 열람' },
-        { id: 'r8', propertyId: 'prop_2025_10251', date: '2026-01-14', category: '명도/임차인', title: '임차인에게 연락', amount: 0, note: '- 문자 남겨놓으면 답장하겠다하여 내일 다시 연락드리기로 함' },
-        { id: 'r9', propertyId: 'prop_2025_10251', date: '2026-01-15', category: '명도/임차인', title: '임차인에게 연락', amount: 0, note: '- 거주중이고 부부가 살고 있음\n- 이사일정 알아보고는 있으나 아직 미정' },
-        { id: 'r10', propertyId: 'prop_2025_10251', date: '2026-01-19', category: '명도/임차인', title: '임차인에게 연락', amount: 0, note: '- 이사비 설명했으나 협조 의사 없음' },
-        { id: 'r11', propertyId: 'prop_2025_10251', date: '2026-01-19', category: '법무/등기', title: '매각허가', amount: 0, note: '- 법원에서 매각허가 판결나옴 (1주일 항고기간 후 확정)' },
-        { id: 'r12', propertyId: 'prop_2025_10251', date: '2026-01-20', category: '서류/행정', title: '서류 발급', amount: -1200, note: '금융기관제출용 인감증명서 2장 발급' },
-        { id: 'r13', propertyId: 'prop_2025_10251', date: '2026-01-21', category: '대출/이자', title: '대출 중개인에게 필요서류 준비완료 통보', amount: 0, note: '은행 담당자 약속 잡기로 함' },
-        { id: 'r14', propertyId: 'prop_2025_10251', date: '2026-01-27', category: '대출/이자', title: '대출 위해 은행 방문', amount: 0, note: '- 지방세납세증명서 완납 확인\n- 소득금액증명원, 대금지급기한 통지서 추가 제출' },
-        { id: 'r15', propertyId: 'prop_2025_10251', date: '2026-01-30', category: '대출/이자', title: '대출 은행 추가요청 서류 전달', amount: 0, note: '사진촬영하여 전달 완료' },
-        { id: 'r16', propertyId: 'prop_2025_10251', date: '2026-02-03', category: '명도/임차인', title: '임차인에게 최후 통첩 문자 발송', amount: 0, note: '2월말 퇴거 시 월세면제+이사비 50만원 제안, 2월 9일까지 답변 요청' },
-        { id: 'r17', propertyId: 'prop_2025_10251', date: '2026-02-05', category: '법무/등기', title: '법무사 연락 및 법무비용 납부', amount: -3613160, note: '인도명령 신청 서비스 (전소유주 + 임차인 2건)' },
-        { id: 'r18', propertyId: 'prop_2025_10251', date: '2026-02-05', category: '서류/행정', title: '전소유주 초본 발급', amount: -500, note: '동사무소에서 전소유주 현 주소 파악용 초본 발급' },
-        { id: 'r19', propertyId: 'prop_2025_10251', date: '2026-02-05', category: '입찰/잔금', title: '잔금 계좌에 송금', amount: -46393888, note: '인지세 75,000원 포함' },
-        { id: 'r20', propertyId: 'prop_2025_10251', date: '2026-02-05', category: '입찰/잔금', title: '잔금 계좌에 대출금 송금', amount: -175000000, note: '' },
-        { id: 'r21', propertyId: 'prop_2025_10251', date: '2026-02-06', category: '법무/등기', title: '법무사 연락', amount: 0, note: '인도명령신청건 사건번호 문의' },
-        { id: 'r22', propertyId: 'prop_2025_10251', date: '2026-02-09', category: '법무/등기', title: '전 소유주 인도명령 결정', amount: 0, note: '' },
-        { id: 'r23', propertyId: 'prop_2025_10251', date: '2026-02-12', category: '법무/등기', title: '전 소유주 인도명령 송달', amount: 0, note: '' },
-        { id: 'r24', propertyId: 'prop_2025_10251', date: '2026-02-12', category: '법무/등기', title: '현 임차인 심문서 송달', amount: 0, note: '' },
-        { id: 'r25', propertyId: 'prop_2025_10251', date: '2026-02-20', category: '명도/임차인', title: '현 임차인에게 내용증명 발송', amount: -7900, note: '폐문부재로 미배달' },
-        { id: 'r26', propertyId: 'prop_2025_10251', date: '2026-02-20', category: '명도/임차인', title: '임차인에게 연락', amount: 0, note: '무응답' },
-        { id: 'r27', propertyId: 'prop_2025_10251', date: '2026-02-23', category: '명도/임차인', title: '임차인 회유 연락', amount: 0, note: '경매학원 사무장이 임차인에게 연락하여 상황 설명 및 회유' },
-        { id: 'r28', propertyId: 'prop_2025_10251', date: '2026-02-25', category: '명도/임차인', title: '임차인으로부터 이사일정 연락', amount: 0, note: '3월 8일자로 이사 날짜 정했다고 연락옴' },
-        { id: 'r29', propertyId: 'prop_2025_10251', date: '2026-02-25', category: '법무/등기', title: '현 임차인 인도명령 결정', amount: 0, note: '결정문 임차인에게 등기 발송' },
-        { id: 'r30', propertyId: 'prop_2025_10251', date: '2026-03-05', category: '대출/이자', title: '대출 이자 납부', amount: -577260, note: '' },
-        { id: 'r31', propertyId: 'prop_2025_10251', date: '2026-03-05', category: '서류/행정', title: '인감증명서 발급', amount: -1600, note: '전입신고서 확인 시 아직 전입중' }
+        { id: 'r6', propertyId: 'prop_2025_10251', date: '2026-01-14', category: '서류/행정', title: '전입세대확인서 발급 및 사건기록 열람', amount: 0, note: '- 주민센터 방문하여 전입세대확인서 발급받음\n- 전자소송 사건등록하여 사건기록 열람' },
+        { id: 'r7', propertyId: 'prop_2025_10251', date: '2026-01-19', category: '법무/등기', title: '매각허가 결정', amount: 0, note: '- 법원에서 매각허가 판결 (1주일 항고기간 후 확정)' },
+        { id: 'r8', propertyId: 'prop_2025_10251', date: '2026-02-05', category: '법무/등기', title: '법무사 인도명령 및 등기비용 납부', amount: -3613160, note: '전소유주 + 임차인 인도명령 2건 접수' },
+        { id: 'r9', propertyId: 'prop_2025_10251', date: '2026-02-05', category: '입찰/잔금', title: '잔금 계좌에 송금', amount: -46393888, note: '인지세 75,000원 포함' },
+        { id: 'r10', propertyId: 'prop_2025_10251', date: '2026-02-05', category: '입찰/잔금', title: '잔금 계좌에 대출금 송금', amount: -175000000, note: '' },
+        { id: 'r11', propertyId: 'prop_2025_10251', date: '2026-02-25', category: '명도/임차인', title: '임차인 이사 일정 합의 및 인도명령 결정', amount: 0, note: '3월 8일자 이사 예정 연락 수신' },
+        { id: 'r12', propertyId: 'prop_2025_10251', date: '2026-03-05', category: '대출/이자', title: '대출 이자 납부', amount: -577260, note: '' }
       ]
     };
 
-    let logState = loadLogData();
     let selectedCategory = '전체';
     let selectedPropertyStatus = '전체';
     let propertySearchQuery = '';
@@ -1218,192 +1222,59 @@
     let scrubberDateMap = {};
     let isScrubberDragging = false;
 
+    // 경매일지 데이터 마이그레이션 및 누락 필드 자동 보정 (기존 커스텀 필드 보존)
+    function migrateLogState(raw) {
+      if (!raw || typeof raw !== 'object' || !Array.isArray(raw.properties) || raw.properties.length === 0) {
+        return JSON.parse(JSON.stringify(SAMPLE_LOG_DATA));
+      }
+      const properties = raw.properties.map(p => ({
+        ...p,
+        id: p?.id || uid('prop'),
+        name: p?.name || '이름 없는 물건',
+        caseNo: p?.caseNo ?? '',
+        status: p?.status || '입찰준비',
+        bidAmount: Number(p?.bidAmount) || 0
+      }));
+      const validPropIds = new Set(properties.map(p => p.id));
+      const fallbackPropId = properties[0].id;
+      const records = Array.isArray(raw.records)
+        ? raw.records.map(r => ({
+            ...r,
+            id: r?.id || uid('rec'),
+            propertyId: validPropIds.has(r?.propertyId) ? r.propertyId : fallbackPropId,
+            date: r?.date || new Date().toISOString().slice(0, 10),
+            category: r?.category || '기타',
+            title: r?.title || '(제목 없음)',
+            amount: Number(r?.amount) || 0,
+            note: r?.note ?? ''
+          }))
+        : [];
+      const activePropertyId = validPropIds.has(raw.activePropertyId) ? raw.activePropertyId : fallbackPropId;
+      return {
+        ...raw,
+        schemaVersion: SCHEMA_VERSION,
+        activePropertyId,
+        properties,
+        records
+      };
+    }
+
     function loadLogData() {
       try {
         const raw = localStorage.getItem(LOG_STORAGE_KEY);
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          if (parsed && Array.isArray(parsed.properties) && parsed.properties.length > 0) return parsed;
-        }
+        if (raw) return migrateLogState(JSON.parse(raw));
       } catch (e) { console.error(e); }
-      return JSON.parse(JSON.stringify(SAMPLE_LOG_DATA));
+      return migrateLogState(null);
     }
 
+    let logState = loadLogData();
+
     function saveLogData(skipAutoSync = false) {
+      logState.schemaVersion = SCHEMA_VERSION;
       localStorage.setItem(LOG_STORAGE_KEY, JSON.stringify(logState));
       if (!skipAutoSync) triggerAutoPushIfEnabled();
     }
 
-    // =========================================================================
-    // 3. 파트 2 데이터 및 상태: 입찰가 시나리오 계산기 (Bid Calculator Pro)
-    // =========================================================================
-    function makeOption(overrides = {}) {
-      return {
-        id: uid('opt'),
-        name: overrides.name || '기준안',
-        targetSale: overrides.targetSale ?? 375000000,
-        bidPct: overrides.bidPct ?? 90,
-        manualBid: overrides.manualBid ?? null,
-        unpaidFee: overrides.unpaidFee ?? 1000000,
-        evictionFee: overrides.evictionFee ?? 0,
-        interior: Object.assign({ bath: 0, wallpaper: 0, paint: 0, electric: 0, kitchen: 0, entrance: 0, etc: 5000000 }, overrides.interior || {}),
-        acqTaxRate: overrides.acqTaxRate ?? DEFAULT_RATES.acqTaxRate,
-        financeRate: overrides.financeRate ?? DEFAULT_RATES.financeRate,
-        brokerageRate: overrides.brokerageRate ?? DEFAULT_RATES.brokerageRate,
-        loanRate: overrides.loanRate ?? DEFAULT_RATES.loanRate,
-        capGainsTaxRate: overrides.capGainsTaxRate ?? DEFAULT_RATES.capGainsTaxRate,
-        isFinal: Boolean(overrides.isFinal),
-        showInterior: false,
-        showRates: false
-      };
-    }
-
-    function createInitialCalcState() {
-      const tabId = uid('tab');
-      return {
-        activeTabId: tabId,
-        defaultRates: { ...DEFAULT_RATES },
-        tabs: [
-          {
-            id: tabId,
-            name: '테스트-0821',
-            groups: [
-              {
-                id: uid('grp'),
-                caseNo: '2026타경52',
-                address: '대전광역시 중구 용두동 39 미르마을아파트 104동 12층',
-                memo: '로열층 / 매물 호가 3.75억 형성',
-                targetSale: 375000000,
-                options: [
-                  makeOption({ name: '보수적 (미수리 매도)', targetSale: 365000000, bidPct: 88, interior: { etc: 1500000 } }),
-                  makeOption({ name: '기준안 (부분수리)', targetSale: 375000000, bidPct: 90, interior: { etc: 5000000 }, isFinal: true }),
-                  makeOption({ name: '공격적 (올수리 매도)', targetSale: 395000000, bidPct: 91, interior: { bath: 4000000, wallpaper: 3000000, kitchen: 5000000, etc: 3000000 } })
-                ]
-              },
-              {
-                id: uid('grp'),
-                caseNo: '2026타경600283',
-                address: '대전 유성구 계산동 749 학하리슈빌학의뜰아파트 105동',
-                memo: '실수요 탄탄 / 급매 소화 빠름',
-                targetSale: 385000000,
-                options: [
-                  makeOption({ name: '보수적 (90%)', targetSale: 385000000, bidPct: 90, interior: { etc: 5000000 } }),
-                  makeOption({ name: '공격적 (92%)', targetSale: 392000000, bidPct: 92, interior: { etc: 7000000 } })
-                ]
-              }
-            ]
-          }
-        ]
-      };
-    }
-
-    let calcState = null;
-    let selectedCaseFilter = 'ALL';
-    let onlyFinal = false;
-    let calcViewMode = 'cards';
-
-    function loadCalcData() {
-      try {
-        const raw = localStorage.getItem(CALC_STORAGE_KEY);
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          if (parsed && Array.isArray(parsed.tabs) && parsed.tabs.length > 0) return parsed;
-        }
-      } catch (e) { console.error(e); }
-      return createInitialCalcState();
-    }
-
-    calcState = loadCalcData();
-
-    function saveCalcData(skipAutoSync = false) {
-      localStorage.setItem(CALC_STORAGE_KEY, JSON.stringify(calcState));
-      if (!skipAutoSync) triggerAutoPushIfEnabled();
-    }
-
-    function activeCalcTab() {
-      return calcState.tabs.find(t => t.id === calcState.activeTabId) || calcState.tabs[0];
-    }
-
-    function calcOption(g, o) {
-      const targetSale = Number(o.targetSale) > 0 ? Number(o.targetSale) : (Number(g.targetSale) || 0);
-      const bid = (o.manualBid !== null && o.manualBid !== undefined && o.manualBid !== '')
-        ? Number(o.manualBid)
-        : Math.round((targetSale * (Number(o.bidPct) || 90) / 100) / 100000) * 100000;
-      const bidToTargetSale = targetSale > 0 ? (bid / targetSale) * 100 : 0;
-
-      const acqTax = Math.round(bid * (Number(o.acqTaxRate) || 0) / 100);
-      const financeFee = Math.round(bid * (Number(o.financeRate) || 0) / 100);
-      const brokerageFee = Math.round(targetSale * (Number(o.brokerageRate) || 0) / 100);
-      const unpaidFee = Number(o.unpaidFee) || 0;
-      const evictionFee = Number(o.evictionFee) || 0;
-      const interiorTotal = INTERIOR_KEYS.reduce((s, item) => s + (Number(o.interior?.[item.key]) || 0), 0);
-
-      const totalExpense = acqTax + unpaidFee + evictionFee + interiorTotal + financeFee + brokerageFee;
-      const preTaxProfit = targetSale - bid - totalExpense;
-      const capGainsTax = preTaxProfit > 0 ? Math.round(preTaxProfit * (Number(o.capGainsTaxRate) || 0) / 100) : 0;
-      const netProfit = preTaxProfit - capGainsTax;
-
-      const loanAmount = Math.round(bid * (Number(o.loanRate) || 0) / 100);
-      const pureGap = bid - loanAmount;
-      const totalEquity = pureGap + totalExpense;
-      const roi = totalEquity > 0 ? (netProfit / totalEquity) * 100 : 0;
-
-      return {
-        targetSale, bid, bidToTargetSale,
-        acqTax, financeFee, brokerageFee, unpaidFee, evictionFee, interiorTotal,
-        totalExpense, preTaxProfit, capGainsTax, netProfit,
-        loanAmount, pureGap, totalEquity, roi
-      };
-    }
-
-    // =========================================================================
-    // 4. 통합 네비게이션 전환
-    // =========================================================================
-    function updateHeaderSubtitle() {
-      const sub = document.getElementById('headerSubtitle');
-      if (currentAppMode === 'log') {
-        const prop = getCurrentProperty();
-        sub.textContent = prop ? (prop.caseNo ? `경매일지 · ${prop.caseNo}` : `경매일지 · ${prop.name}`) : '사건별 과정 및 비용 타임라인';
-      } else {
-        const tab = activeCalcTab();
-        sub.textContent = tab ? `입찰가 계산기 · ${tab.name} (${tab.groups.length}건)` : '사건별 입찰가 시나리오 비교';
-      }
-    }
-
-    function switchAppMode(mode) {
-      currentAppMode = mode;
-      localStorage.setItem('auction_suite_mode', mode);
-      const isLog = mode === 'log';
-
-      document.getElementById('logView').classList.toggle('hidden', !isLog);
-      document.getElementById('calcView').classList.toggle('hidden', isLog);
-
-      const activeDesk = 'bg-white dark:bg-[#1e2430] text-[#3182f6] dark:text-blue-400 shadow-sm';
-      const inactiveDesk = 'text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white';
-      document.getElementById('navLogBtn').className = `flex items-center gap-2 px-5 py-2 rounded-xl text-sm font-extrabold transition-all ${isLog ? activeDesk : inactiveDesk}`;
-      document.getElementById('navCalcBtn').className = `flex items-center gap-2 px-5 py-2 rounded-xl text-sm font-extrabold transition-all ${!isLog ? activeDesk : inactiveDesk}`;
-
-      const activeMob = 'bg-white dark:bg-[#1e2430] text-[#3182f6] dark:text-blue-400 shadow-sm';
-      const inactiveMob = 'text-gray-500 dark:text-gray-400';
-      document.getElementById('mobNavLogBtn').className = `flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-extrabold transition-all ${isLog ? activeMob : inactiveMob}`;
-      document.getElementById('mobNavCalcBtn').className = `flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-extrabold transition-all ${!isLog ? activeMob : inactiveMob}`;
-
-      document.getElementById('headerPrimaryBtnText').textContent = isLog ? '기록 추가' : '새 물건 추가';
-      updateHeaderSubtitle();
-
-      if (isLog) renderLogAll();
-      else renderCalc(true);
-      lucide.createIcons();
-    }
-
-    function handleHeaderPrimaryAction() {
-      if (currentAppMode === 'log') openRecordModal();
-      else addCaseGroup();
-    }
-
-    // =========================================================================
-    // 5. 파트 1 로직 & 렌더링: 경매일지
-    // =========================================================================
     function getCurrentProperty() {
       return logState.properties.find(p => p.id === logState.activePropertyId) || logState.properties[0];
     }
@@ -1418,8 +1289,7 @@
       renderCategoryChips();
       renderRecords();
       updateSyncUI();
-      updateHeaderSubtitle();
-      lucide.createIcons();
+      refreshIcons();
     }
 
     function handlePropertySearch() {
@@ -1473,9 +1343,9 @@
       statusFilterWrap.innerHTML = PROPERTY_STATUSES.map(st => {
         const active = st === selectedPropertyStatus;
         return `<button type="button" onclick="setPropertyStatusFilter('${st}')"
-          class="px-2.5 py-1 rounded-xl text-[11px] font-bold whitespace-nowrap ${active
-            ? 'bg-[#111827] text-white dark:bg-white dark:text-gray-900 shadow-sm'
-            : 'bg-gray-100 text-gray-500 hover:bg-gray-200 dark:bg-white/5 dark:text-gray-400'}">${st}</button>`;
+          class="px-2.5 py-1 rounded-xl text-[11px] font-bold whitespace-nowrap transition ${active
+            ? 'bg-[#111827] text-white dark:bg-white dark:text-gray-900'
+            : 'bg-gray-100 text-gray-500 hover:bg-gray-200 dark:bg-white/10 dark:text-gray-400'}">${st}</button>`;
       }).join('');
 
       const filteredProps = getFilteredProperties();
@@ -1486,11 +1356,7 @@
       if (filteredProps.length === 0) {
         select.innerHTML = `<option value="">검색된 물건이 없습니다</option>`;
         quickList.classList.remove('hidden');
-        quickList.innerHTML = `
-          <div class="py-3 px-2 text-center text-xs text-gray-400">
-            일치하는 물건이 없습니다.
-            <button type="button" onclick="clearPropertySearch(); setPropertyStatusFilter('전체');" class="text-[#3182f6] font-bold underline ml-1">초기화</button>
-          </div>`;
+        quickList.innerHTML = `<div class="py-3 px-2 text-center text-xs text-gray-400">일치하는 물건이 없습니다. <button type="button" onclick="clearPropertySearch(); setPropertyStatusFilter('전체');" class="text-[#3182f6] font-bold underline ml-1">초기화</button></div>`;
       } else {
         select.innerHTML = filteredProps.map(p =>
           `<option value="${p.id}" ${p.id === logState.activePropertyId ? 'selected' : ''}>${escapeHTML(p.name)}</option>`
@@ -1502,14 +1368,14 @@
             const isActive = p.id === logState.activePropertyId;
             return `
               <button type="button" onclick="handlePropertyChange('${p.id}')"
-                class="w-full text-left px-3 py-2.5 rounded-2xl border flex items-center justify-between gap-2 ${isActive
+                class="w-full text-left px-3 py-2.5 rounded-2xl border transition flex items-center justify-between gap-2 ${isActive
                   ? 'bg-blue-50/90 dark:bg-blue-950/40 border-blue-200 dark:border-blue-800 text-[#1b64da] dark:text-blue-300'
                   : 'bg-gray-50/80 dark:bg-white/5 border-transparent hover:border-gray-200 dark:hover:border-white/10 text-gray-700 dark:text-gray-300'}">
                 <div class="min-w-0">
                   <div class="text-xs font-extrabold truncate">${escapeHTML(p.name)}</div>
                   ${p.caseNo ? `<div class="text-[10px] text-gray-400 truncate">${escapeHTML(p.caseNo)}</div>` : ''}
                 </div>
-                <span class="shrink-0 text-[10px] font-bold px-2 py-0.5 rounded-lg bg-white/80 dark:bg-white/10 text-gray-600 dark:text-gray-300">${escapeHTML(p.status || '진행중')}</span>
+                <span class="shrink-0 text-[10px] font-bold px-2 py-0.5 rounded-lg bg-white/90 dark:bg-white/10 text-gray-600 dark:text-gray-300">${escapeHTML(p.status || '진행중')}</span>
               </button>`;
           }).join('');
         } else {
@@ -1521,9 +1387,10 @@
       const prop = getCurrentProperty();
       if (prop) {
         document.getElementById('propStatusBadge').textContent = prop.status || '진행중';
-        document.getElementById('propBidPrice').textContent = prop.bidAmount
-          ? `낙찰가 ${fmt(prop.bidAmount)}원`
-          : '낙찰가 미입력';
+        document.getElementById('propBidPrice').textContent = prop.bidAmount ? `낙찰가 ${formatNumber(prop.bidAmount)}원` : '낙찰가 미입력';
+        if (currentAppMode === 'log') {
+          document.getElementById('headerSubtitle').textContent = prop.caseNo ? `사건번호 ${prop.caseNo}` : prop.name;
+        }
       }
     }
 
@@ -1557,9 +1424,9 @@
 
       const netOutflow = totalExpense - totalIncome;
       document.getElementById('recordCountBadge').textContent = `${records.length}건`;
-      document.getElementById('netTotalAmount').textContent = fmt(netOutflow);
-      document.getElementById('totalExpenseAmount').textContent = totalExpense > 0 ? `-${fmt(totalExpense)}원` : '0원';
-      document.getElementById('totalIncomeAmount').textContent = totalIncome > 0 ? `+${fmt(totalIncome)}원` : '0원';
+      document.getElementById('netTotalAmount').textContent = formatNumber(netOutflow);
+      document.getElementById('totalExpenseAmount').textContent = totalExpense > 0 ? `-${formatNumber(totalExpense)}원` : '0원';
+      document.getElementById('totalIncomeAmount').textContent = totalIncome > 0 ? `+${formatNumber(totalIncome)}원` : '0원';
 
       const breakdownEl = document.getElementById('categoryBreakdown');
       const entries = Object.entries(catExpenseMap).sort((a, b) => b[1] - a[1]);
@@ -1574,9 +1441,9 @@
         const barColor = BAR_COLORS[cat] || 'bg-blue-500';
         return `
           <div>
-            <div class="flex items-center justify-between text-xs mb-1">
-              <span class="font-semibold text-gray-700 dark:text-gray-300">${cat} <span class="text-gray-400 text-[11px]">(${pct}%)</span></span>
-              <span class="font-extrabold tabular-nums text-gray-900 dark:text-white">${fmt(val)}원</span>
+            <div class="flex items-center justify-between text-xs mb-1.5">
+              <span class="font-bold text-gray-700 dark:text-gray-300">${cat} <span class="text-gray-400 font-semibold text-[11px]">(${pct}%)</span></span>
+              <span class="font-extrabold tabular-nums text-gray-900 dark:text-white">${formatNumber(val)}원</span>
             </div>
             <div class="w-full h-2 bg-gray-100 dark:bg-white/10 rounded-full overflow-hidden">
               <div class="${barColor} h-full rounded-full transition-all duration-500 ease-out" style="width: ${Math.max(pct, 2)}%"></div>
@@ -1587,13 +1454,13 @@
 
     function renderCategoryChips() {
       const container = document.getElementById('categoryChips');
-      container.innerHTML = CATEGORIES.map(cat => {
+      container.innerHTML = LOG_CATEGORIES.map(cat => {
         const isActive = cat === selectedCategory;
         return `
           <button onclick="selectCategory('${cat}')"
-            class="px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap ${isActive
+            class="px-3.5 py-1.5 rounded-full text-xs font-extrabold whitespace-nowrap transition ${isActive
               ? 'bg-[#111827] text-white dark:bg-white dark:text-gray-900 shadow-sm'
-              : 'bg-gray-100 text-gray-600 hover:bg-gray-200 dark:bg-white/5 dark:text-gray-300'}">${cat}</button>`;
+              : 'bg-gray-100 text-gray-600 hover:bg-gray-200 dark:bg-white/10 dark:text-gray-300'}">${cat}</button>`;
       }).join('');
     }
 
@@ -1674,10 +1541,7 @@
       });
 
       scrubberRecordedDates = Object.keys(scrubberDateMap).sort((a, b) => a.localeCompare(b));
-      if (scrubberRecordedDates.length === 0) {
-        card.classList.add('hidden');
-        return;
-      }
+      if (scrubberRecordedDates.length === 0) { card.classList.add('hidden'); return; }
       card.classList.remove('hidden');
 
       if (selectedDateFilter && !scrubberDateMap[selectedDateFilter]) selectedDateFilter = null;
@@ -1689,7 +1553,6 @@
 
       range.min = 0;
       range.max = scrubberTotalDays;
-
       let activeOffset = scrubberTotalDays;
       if (selectedDateFilter) {
         activeOffset = Math.min(scrubberTotalDays, Math.max(0, diffDaysUTC(scrubberMinDate, parseDateUTC(selectedDateFilter))));
@@ -1709,7 +1572,6 @@
         hintLabel.textContent = `시작일 기준 D+${activeOffset} (${activeOffset + 1}일차)`;
         clearBtn.classList.remove('hidden');
         activeFill.style.width = `${pct}%`;
-
         tooltip.style.left = `calc(${pct}% + ${(0.5 - pct / 100) * 20}px)`;
         tooltip.textContent = `${formatDateShort(selectedDateFilter)} (${info.count}건)`;
         tooltip.classList.toggle('opacity-100', isScrubberDragging);
@@ -1730,9 +1592,7 @@
         const info = scrubberDateMap[d];
         const isActive = selectedDateFilter === d;
         const sizeClass = isActive ? 'w-3 h-3 opacity-0' : (info.hasAmount ? 'w-2.5 h-2.5' : 'w-2 h-2');
-        const colorClass = info.hasAmount
-          ? 'bg-blue-100 dark:bg-blue-950 border-[1.5px] border-[#3182f6]'
-          : 'bg-gray-300 dark:bg-gray-600';
+        const colorClass = info.hasAmount ? 'bg-blue-100 dark:bg-blue-950 border-[1.5px] border-[#3182f6]' : 'bg-gray-300 dark:bg-gray-600';
         return `<span title="${formatDateKorean(d)} (${info.count}건)" class="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full ${sizeClass} ${colorClass}" style="left: ${leftPct}%"></span>`;
       }).join('');
     }
@@ -1741,8 +1601,13 @@
       isScrubberDragging = dragging;
       const tooltip = document.getElementById('scrubberTooltip');
       if (!tooltip) return;
-      tooltip.classList.toggle('opacity-100', dragging && Boolean(selectedDateFilter));
-      tooltip.classList.toggle('opacity-0', !(dragging && Boolean(selectedDateFilter)));
+      if (dragging && selectedDateFilter) {
+        tooltip.classList.remove('opacity-0', '-translate-y-1');
+        tooltip.classList.add('opacity-100', 'translate-y-0');
+      } else {
+        tooltip.classList.add('opacity-0', '-translate-y-1');
+        tooltip.classList.remove('opacity-100', 'translate-y-0');
+      }
     }
 
     function handleScrubberInput(val) {
@@ -1764,8 +1629,8 @@
       } else if (delta > 0) {
         selectedDateFilter = scrubberRecordedDates.find(d => d > selectedDateFilter) || scrubberRecordedDates[scrubberRecordedDates.length - 1];
       } else {
-        const prev = scrubberRecordedDates.filter(d => d < selectedDateFilter);
-        selectedDateFilter = prev.length > 0 ? prev[prev.length - 1] : scrubberRecordedDates[0];
+        const prevList = scrubberRecordedDates.filter(d => d < selectedDateFilter);
+        selectedDateFilter = prevList.length > 0 ? prevList[prevList.length - 1] : scrubberRecordedDates[0];
       }
       renderRecords();
     }
@@ -1800,7 +1665,7 @@
       renderDateScrubber(baseList);
 
       let list = selectedDateFilter ? baseList.filter(r => r.date === selectedDateFilter) : [...baseList];
-      list.sort((a, b) => a.date === b.date ? 0 : (sortOrder === 'desc' ? b.date.localeCompare(a.date) : a.date.localeCompare(b.date)));
+      list.sort((a, b) => (a.date === b.date ? 0 : (sortOrder === 'desc' ? b.date.localeCompare(a.date) : a.date.localeCompare(b.date))));
 
       if (viewMode === 'timeline') renderTimeline(list);
       else renderTable(list);
@@ -1817,7 +1682,7 @@
             </p>
             <div class="flex items-center justify-center gap-2">
               ${isDateEmpty ? `<button type="button" onclick="clearDateFilter()" class="px-4 py-2 rounded-2xl bg-gray-100 dark:bg-white/10 text-xs font-extrabold">전체 날짜 보기</button>` : ''}
-              <button type="button" onclick="openRecordModal()" class="btn-shine px-4 py-2 rounded-2xl bg-[#3182f6] text-xs font-extrabold text-white">새 기록 추가</button>
+              <button type="button" onclick="openRecordModal()" class="btn-shine px-4 py-2 rounded-2xl bg-[#3182f6] text-xs font-extrabold text-white">${isDateEmpty ? '이 날짜에 기록 추가' : '새 기록 추가'}</button>
             </div>
           </div>`;
         return;
@@ -1834,22 +1699,22 @@
       container.innerHTML = Object.entries(groups).map(([ym, items]) => {
         const monthExpense = items.reduce((acc, cur) => cur.amount < 0 ? acc + Math.abs(cur.amount) : acc, 0);
         const cardsHTML = items.map(item => {
-          const delay = Math.min(cardIdx++ * 28, 260);
+          const delay = Math.min(cardIdx++ * 25, 240);
           const amt = Number(item.amount) || 0;
           const badgeClass = CATEGORY_COLORS[item.category] || CATEGORY_COLORS['기타'];
           let amountHTML = '';
-          if (amt < 0) amountHTML = `<span class="text-base font-black text-[#3182f6] dark:text-blue-400 tabular-nums whitespace-nowrap">-${fmt(Math.abs(amt))}원</span>`;
-          else if (amt > 0) amountHTML = `<span class="text-base font-black text-emerald-600 dark:text-emerald-400 tabular-nums whitespace-nowrap">+${fmt(amt)}원</span>`;
+          if (amt < 0) amountHTML = `<span class="text-base font-extrabold text-[#3182f6] dark:text-blue-400 tabular-nums whitespace-nowrap">-${formatNumber(Math.abs(amt))}원</span>`;
+          else if (amt > 0) amountHTML = `<span class="text-base font-extrabold text-emerald-600 dark:text-emerald-400 tabular-nums whitespace-nowrap">+${formatNumber(amt)}원</span>`;
 
           const noteHTML = item.note
             ? `<div class="mt-3 pt-3 border-t border-gray-200/60 dark:border-white/10 text-xs sm:text-[13px] text-gray-600 dark:text-gray-300 leading-relaxed whitespace-pre-line break-words">${escapeHTML(item.note)}</div>`
             : '';
 
           return `
-            <article onclick="openRecordModal('${item.id}')" style="animation-delay:${delay}ms"
+            <article onclick="openRecordModal('${item.id}')" style="animation-delay: ${delay}ms"
               class="animate-card glass-panel spotlight-card group rounded-3xl p-5 cursor-pointer">
               <div class="flex items-start justify-between gap-3">
-                <div class="space-y-2 min-w-0">
+                <div class="space-y-1.5 min-w-0">
                   <div class="flex items-center gap-2 flex-wrap">
                     <button type="button" onclick="event.stopPropagation(); jumpToDateFilter('${item.date}')" title="이 날짜만 보기"
                       class="text-xs font-extrabold text-gray-400 hover:text-[#3182f6] tabular-nums">${formatDateKorean(item.date)}</button>
@@ -1866,8 +1731,8 @@
         return `
           <div class="space-y-3">
             <div class="flex items-center justify-between px-1.5">
-              <span class="text-xs font-extrabold text-gray-500 dark:text-gray-400">${formatMonthKorean(ym)} <span class="font-medium">(${items.length}건)</span></span>
-              ${monthExpense > 0 ? `<span class="text-xs font-extrabold text-[#3182f6] dark:text-blue-400 tabular-nums">${selectedDateFilter ? '당일 지출' : '월 지출'} -${fmt(monthExpense)}원</span>` : ''}
+              <span class="text-xs font-extrabold text-gray-500 dark:text-gray-400">${formatMonthKorean(ym)} <span class="font-semibold">(${items.length}건)</span></span>
+              ${monthExpense > 0 ? `<span class="text-xs font-extrabold text-[#3182f6] dark:text-blue-400 tabular-nums">${selectedDateFilter ? '당일 지출' : '월 지출'} -${formatNumber(monthExpense)}원</span>` : ''}
             </div>
             <div class="space-y-3">${cardsHTML}</div>
           </div>`;
@@ -1877,7 +1742,7 @@
     function renderTable(list) {
       const tbody = document.getElementById('tableBody');
       if (list.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="6" class="py-10 text-center text-xs text-gray-400">일치하는 데이터가 없습니다.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="6" class="py-12 text-center text-xs text-gray-400">일치하는 데이터가 없습니다.</td></tr>`;
         return;
       }
       tbody.innerHTML = list.map(item => {
@@ -1885,28 +1750,22 @@
         const badgeClass = CATEGORY_COLORS[item.category] || CATEGORY_COLORS['기타'];
         let amtText = '-';
         let amtColor = 'text-gray-300 dark:text-gray-600';
-        if (amt < 0) { amtText = `-${fmt(Math.abs(amt))}`; amtColor = 'text-[#3182f6] dark:text-blue-400 font-extrabold'; }
-        else if (amt > 0) { amtText = `+${fmt(amt)}`; amtColor = 'text-emerald-600 dark:text-emerald-400 font-extrabold'; }
-
+        if (amt < 0) { amtText = `-${formatNumber(Math.abs(amt))}`; amtColor = 'text-[#3182f6] dark:text-blue-400 font-extrabold'; }
+        else if (amt > 0) { amtText = `+${formatNumber(amt)}`; amtColor = 'text-emerald-600 dark:text-emerald-400 font-extrabold'; }
         return `
           <tr onclick="openRecordModal('${item.id}')" class="hover:bg-blue-50/40 dark:hover:bg-blue-950/20 cursor-pointer transition">
             <td class="py-3.5 px-4 text-xs font-bold text-gray-500 dark:text-gray-400 tabular-nums whitespace-nowrap align-top">
               <button type="button" onclick="event.stopPropagation(); jumpToDateFilter('${item.date}')" class="hover:text-[#3182f6]">${formatDateKorean(item.date)}</button>
             </td>
-            <td class="py-3.5 px-4 whitespace-nowrap align-top">
-              <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-lg border ${badgeClass}">${escapeHTML(item.category || '기타')}</span>
-            </td>
+            <td class="py-3.5 px-4 whitespace-nowrap align-top"><span class="text-[11px] font-bold px-2.5 py-0.5 rounded-lg border ${badgeClass}">${escapeHTML(item.category || '기타')}</span></td>
             <td class="py-3.5 px-4 font-bold text-gray-900 dark:text-white align-top">${escapeHTML(item.title)}</td>
             <td class="py-3.5 px-4 text-right tabular-nums whitespace-nowrap align-top ${amtColor}">${amtText}</td>
             <td class="py-3.5 px-4 text-xs text-gray-600 dark:text-gray-300 whitespace-pre-line leading-relaxed align-top">${escapeHTML(item.note || '')}</td>
-            <td class="py-3.5 px-4 text-center whitespace-nowrap align-top">
-              <span class="text-xs font-bold text-gray-400 hover:text-[#3182f6]">수정</span>
-            </td>
+            <td class="py-3.5 px-4 text-center whitespace-nowrap align-top"><span class="text-xs font-bold text-gray-400 hover:text-[#3182f6]">수정</span></td>
           </tr>`;
       }).join('');
     }
 
-    // 경매 기록 모달
     function openRecordModal(recordId = null) {
       const modal = document.getElementById('recordModal');
       const titleEl = document.getElementById('recordModalTitle');
@@ -1923,8 +1782,8 @@
         document.getElementById('recTitle').value = rec.title;
         document.getElementById('recNote').value = rec.note || '';
         const amt = Number(rec.amount) || 0;
-        if (amt > 0) { setAmountSign('income'); document.getElementById('recAmount').value = fmt(amt); }
-        else if (amt < 0) { setAmountSign('expense'); document.getElementById('recAmount').value = fmt(Math.abs(amt)); }
+        if (amt > 0) { setAmountSign('income'); document.getElementById('recAmount').value = formatNumber(amt); }
+        else if (amt < 0) { setAmountSign('expense'); document.getElementById('recAmount').value = formatNumber(Math.abs(amt)); }
         else { setAmountSign('expense'); document.getElementById('recAmount').value = ''; }
         delBtn.classList.remove('hidden');
       } else {
@@ -1940,7 +1799,6 @@
       }
       modal.classList.remove('hidden');
       modal.classList.add('flex');
-      lucide.createIcons();
     }
 
     function closeRecordModal() {
@@ -1977,7 +1835,6 @@
       e.preventDefault();
       const prop = getCurrentProperty();
       if (!prop) return;
-
       const editId = document.getElementById('editRecordId').value;
       const date = document.getElementById('recDate').value;
       const category = document.getElementById('recCategory').value;
@@ -1992,8 +1849,8 @@
         showToast('기록이 수정되었습니다.');
       } else {
         logState.records.push({ id: uid('rec'), propertyId: prop.id, date, category, title, amount: signedAmount, note });
-        triggerConfetti();
         showToast('새 기록이 추가되었습니다.');
+        fireConfetti(window.innerWidth / 2, window.innerHeight * 0.35, 32);
       }
       saveLogData();
       closeRecordModal();
@@ -2003,7 +1860,7 @@
     async function deleteCurrentRecord() {
       const editId = document.getElementById('editRecordId').value;
       if (!editId) return;
-      const ok = await customDialog({ title: '기록 삭제', message: '이 경매 기록을 삭제하시겠습니까?', mode: 'confirm' });
+      const ok = await showCustomDialog({ title: '기록 삭제', message: '이 경매 기록을 삭제하시겠습니까?', mode: 'confirm', confirmText: '삭제' });
       if (!ok) return;
       logState.records = logState.records.filter(r => r.id !== editId);
       saveLogData();
@@ -2012,12 +1869,10 @@
       showToast('기록이 삭제되었습니다.');
     }
 
-    // 경매일지 물건 모달
     function openPropertyModal(mode) {
       const modal = document.getElementById('propertyModal');
       document.getElementById('propMode').value = mode;
       const delBtn = document.getElementById('deletePropertyBtn');
-
       if (mode === 'edit') {
         const prop = getCurrentProperty();
         if (!prop) return;
@@ -2025,7 +1880,7 @@
         document.getElementById('propName').value = prop.name;
         document.getElementById('propCaseNo').value = prop.caseNo || '';
         document.getElementById('propStatus').value = prop.status || '명도중';
-        document.getElementById('propBidAmount').value = prop.bidAmount ? fmt(prop.bidAmount) : '';
+        document.getElementById('propBidAmount').value = prop.bidAmount ? formatNumber(prop.bidAmount) : '';
         delBtn.classList.toggle('hidden', logState.properties.length <= 1);
       } else {
         document.getElementById('propertyModalTitle').textContent = '새 경매 물건 등록';
@@ -2037,7 +1892,6 @@
       }
       modal.classList.remove('hidden');
       modal.classList.add('flex');
-      lucide.createIcons();
     }
 
     function closePropertyModal() {
@@ -2072,11 +1926,11 @@
 
     async function deleteCurrentProperty() {
       if (logState.properties.length <= 1) {
-        await customDialog({ title: '삭제 불가', message: '최소 1개의 물건은 유지해야 합니다.', mode: 'alert' });
+        await showCustomDialog({ title: '삭제 불가', message: '최소 1개의 물건은 유지해야 합니다.', mode: 'alert' });
         return;
       }
       const prop = getCurrentProperty();
-      const ok = await customDialog({ title: '물건 삭제', message: `'${prop.name}' 물건과 모든 하위 기록을 삭제하시겠습니까?`, mode: 'confirm' });
+      const ok = await showCustomDialog({ title: '물건 삭제', message: `'${prop.name}' 물건과 모든 하위 기록을 삭제하시겠습니까?`, mode: 'confirm', confirmText: '삭제' });
       if (!ok) return;
       logState.properties = logState.properties.filter(p => p.id !== prop.id);
       logState.records = logState.records.filter(r => r.propertyId !== prop.id);
@@ -2089,692 +1943,875 @@
     }
 
     // =========================================================================
-    // 6. 파트 2 로직 & 렌더링: 입찰가 시나리오 계산기
+    // 3. PART 2: 입찰가 시나리오 계산기 (BID CALCULATOR)
     // =========================================================================
-    function switchCalcTab(tabId) {
-      calcState.activeTabId = tabId;
-      selectedCaseFilter = 'ALL';
-      saveCalcData(true);
-      updateHeaderSubtitle();
-      renderCalc(true);
+    const DEFAULT_RATES = {
+      acqTaxRate: 2.0,
+      financeRate: 2.0,
+      brokerageRate: 0.4,
+      loanRate: 70,
+      capGainsTaxRate: 6
+    };
+    const CAP_GAINS_PRESETS = [6, 15, 24, 35, 38, 40, 42, 45];
+    const INTERIOR_KEYS = [
+      { key: 'bath', label: '화장실' },
+      { key: 'wallpaper', label: '도배' },
+      { key: 'paint', label: '도색' },
+      { key: 'electric', label: '전기' },
+      { key: 'kitchen', label: '부엌' },
+      { key: 'entrance', label: '신발장/중문' },
+      { key: 'etc', label: '기타' }
+    ];
+
+    let calcState = null;
+    let selectedCaseFilter = 'ALL';
+    let onlyFinal = false;
+    let calcViewMode = 'cards';
+
+    function makeOption(overrides = {}) {
+      const baseRates = calcState?.defaultRates || DEFAULT_RATES;
+      return {
+        id: uid('opt'),
+        name: '기준안',
+        targetSale: 375000000,
+        bidPct: 90,
+        manualBid: null,
+        unpaidFee: 1000000,
+        evictionFee: 0,
+        interior: { bath: 0, wallpaper: 0, paint: 0, electric: 0, kitchen: 0, entrance: 0, etc: 5000000 },
+        acqTaxRate: baseRates.acqTaxRate,
+        financeRate: baseRates.financeRate,
+        brokerageRate: baseRates.brokerageRate,
+        loanRate: baseRates.loanRate,
+        capGainsTaxRate: baseRates.capGainsTaxRate,
+        isFinal: false,
+        showInterior: false,
+        showRates: false,
+        ...overrides
+      };
     }
 
-    async function addCalcTab() {
-      const name = await customDialog({
-        title: '새 시트 탭 추가',
-        message: '새 탭 이름을 입력하세요.',
-        mode: 'prompt',
-        defaultValue: `입찰-${new Date().toISOString().slice(5, 10).replace('-', '')}`
-      });
-      if (!name || !name.trim()) return;
-      const newTab = { id: uid('tab'), name: name.trim(), groups: [] };
-      calcState.tabs.push(newTab);
-      calcState.activeTabId = newTab.id;
-      selectedCaseFilter = 'ALL';
-      saveCalcData();
-      updateHeaderSubtitle();
-      renderCalc(true);
-      showToast(`"${newTab.name}" 탭이 추가되었습니다.`);
-    }
-
-    async function renameActiveCalcTab() {
-      const tab = activeCalcTab();
-      const name = await customDialog({
-        title: '탭 이름 변경',
-        message: '새로운 탭 이름을 입력하세요.',
-        mode: 'prompt',
-        defaultValue: tab.name
-      });
-      if (!name || !name.trim()) return;
-      tab.name = name.trim();
-      saveCalcData();
-      updateHeaderSubtitle();
-      renderCalc(false);
-      showToast('탭 이름이 변경되었습니다.');
-    }
-
-    async function deleteActiveCalcTab() {
-      if (calcState.tabs.length <= 1) {
-        await customDialog({ title: '삭제 불가', message: '최소 1개의 탭은 유지해야 합니다.', mode: 'alert' });
-        return;
-      }
-      const tab = activeCalcTab();
-      const ok = await customDialog({ title: '탭 삭제', message: `"${tab.name}" 탭과 포함된 모든 물건을 삭제하시겠습니까?`, mode: 'confirm' });
-      if (!ok) return;
-      calcState.tabs = calcState.tabs.filter(t => t.id !== tab.id);
-      calcState.activeTabId = calcState.tabs[0].id;
-      selectedCaseFilter = 'ALL';
-      saveCalcData();
-      updateHeaderSubtitle();
-      renderCalc(true);
-      showToast('탭이 삭제되었습니다.');
-    }
-
-    function addCaseGroup() {
-      const tab = activeCalcTab();
-      const newGroup = {
-        id: uid('grp'),
-        caseNo: `2026타경${Math.floor(1000 + Math.random() * 9000)}`,
-        address: '물건 주소를 입력하세요',
-        memo: '',
-        targetSale: 300000000,
-        options: [
-          makeOption({ name: '보수적 (미수리)', targetSale: 290000000, bidPct: 88, interior: { etc: 2000000 } }),
-          makeOption({ name: '기준안 (부분수리)', targetSale: 300000000, bidPct: 90, interior: { etc: 5000000 } })
+    function createInitialCalcState() {
+      const tabId = uid('tab');
+      return {
+        schemaVersion: SCHEMA_VERSION,
+        activeTabId: tabId,
+        defaultRates: { ...DEFAULT_RATES },
+        tabs: [
+          {
+            id: tabId,
+            name: '테스트-0821',
+            groups: [
+              {
+                id: uid('grp'),
+                caseNo: '2026타경52',
+                address: '대전광역시 중구 용두동 39 미르마을아파트 104동 12층',
+                memo: '거래가 꾸준함 · 올수리 vs 반수리 시나리오 비교',
+                targetSale: 375000000,
+                options: [
+                  makeOption({ name: '보수적 (미수리)', targetSale: 365000000, bidPct: 88, unpaidFee: 1000000, interior: { bath: 0, wallpaper: 0, paint: 0, electric: 0, kitchen: 0, entrance: 0, etc: 2000000 } }),
+                  makeOption({ name: '기준안 (반수리)', targetSale: 375000000, bidPct: 90, unpaidFee: 1000000, interior: { bath: 0, wallpaper: 0, paint: 0, electric: 0, kitchen: 0, entrance: 0, etc: 5000000 }, isFinal: true }),
+                  makeOption({ name: '공격적 (올수리)', targetSale: 395000000, bidPct: 89, unpaidFee: 1000000, interior: { bath: 3500000, wallpaper: 2500000, paint: 1500000, electric: 1000000, kitchen: 3500000, entrance: 1500000, etc: 1500000 } })
+                ]
+              },
+              {
+                id: uid('grp'),
+                caseNo: '2026타경600283',
+                address: '대전광역시 유성구 계산동 749 학하리슈빌학의뜰아파트 105동',
+                memo: '실수요 선호 단지 · 870세대 매물 적음',
+                targetSale: 385000000,
+                options: [
+                  makeOption({ name: '기준안 (90%)', targetSale: 385000000, bidPct: 90, unpaidFee: 1000000, interior: { bath: 0, wallpaper: 0, paint: 0, electric: 0, kitchen: 0, entrance: 0, etc: 5000000 } }),
+                  makeOption({ name: '안전마진 (87%)', targetSale: 385000000, bidPct: 87, unpaidFee: 1000000, interior: { bath: 0, wallpaper: 0, paint: 0, electric: 0, kitchen: 0, entrance: 0, etc: 5000000 } })
+                ]
+              }
+            ]
+          }
         ]
       };
-      tab.groups.unshift(newGroup);
-      selectedCaseFilter = newGroup.id;
-      saveCalcData();
-      updateHeaderSubtitle();
-      renderCalc(true);
-      showToast('새 물건이 추가되었습니다.');
     }
 
-    function updateGroupField(groupId, field, value) {
-      const g = activeCalcTab().groups.find(x => x.id === groupId);
-      if (!g) return;
-      g[field] = value;
-      saveCalcData();
-      renderCalc(false);
+    // 입찰가 계산기 데이터 마이그레이션 (구버전 items 구조 자동 변환 + 누락 필드 보정 + 커스텀 필드 보존)
+    function normalizeCalcOption(o = {}, groupTargetSale = 300000000, defaultRates = DEFAULT_RATES) {
+      const base = makeOption();
+      const mergedInterior = { ...base.interior, ...(o && typeof o.interior === 'object' ? o.interior : {}) };
+      return {
+        ...base,
+        ...o,
+        id: o?.id || uid('opt'),
+        name: o?.name || '기준안',
+        targetSale: Number(o?.targetSale) > 0 ? Number(o.targetSale) : (Number(groupTargetSale) || 0),
+        bidPct: Number.isFinite(Number(o?.bidPct)) ? Number(o.bidPct) : 90,
+        manualBid: (o?.manualBid !== null && o?.manualBid !== undefined && o?.manualBid !== '') ? Number(o.manualBid) : null,
+        unpaidFee: Number(o?.unpaidFee) || 0,
+        evictionFee: Number(o?.evictionFee) || 0,
+        interior: mergedInterior,
+        acqTaxRate: Number.isFinite(Number(o?.acqTaxRate)) ? Number(o.acqTaxRate) : defaultRates.acqTaxRate,
+        financeRate: Number.isFinite(Number(o?.financeRate)) ? Number(o.financeRate) : defaultRates.financeRate,
+        brokerageRate: Number.isFinite(Number(o?.brokerageRate)) ? Number(o.brokerageRate) : defaultRates.brokerageRate,
+        loanRate: Number.isFinite(Number(o?.loanRate)) ? Number(o.loanRate) : defaultRates.loanRate,
+        capGainsTaxRate: Number.isFinite(Number(o?.capGainsTaxRate)) ? Number(o.capGainsTaxRate) : defaultRates.capGainsTaxRate,
+        isFinal: Boolean(o?.isFinal),
+        showInterior: Boolean(o?.showInterior),
+        showRates: Boolean(o?.showRates)
+      };
     }
 
-    async function deleteCaseGroup(groupId) {
-      const tab = activeCalcTab();
-      const g = tab.groups.find(x => x.id === groupId);
-      if (!g) return;
-      const ok = await customDialog({ title: '물건 삭제', message: `"${g.caseNo}" 물건과 모든 입찰 옵션을 삭제하시겠습니까?`, mode: 'confirm' });
-      if (!ok) return;
-      tab.groups = tab.groups.filter(x => x.id !== groupId);
-      if (selectedCaseFilter === groupId) selectedCaseFilter = 'ALL';
-      saveCalcData();
-      updateHeaderSubtitle();
-      renderCalc(false);
-      showToast('물건이 삭제되었습니다.');
-    }
-
-    function addOptionToGroup(groupId) {
-      const g = activeCalcTab().groups.find(x => x.id === groupId);
-      if (!g) return;
-      const base = g.options[g.options.length - 1];
-      const nextOpt = base
-        ? makeOption({
-            ...JSON.parse(JSON.stringify(base)),
-            name: `옵션 ${g.options.length + 1}`,
-            bidPct: Math.min(100, (Number(base.bidPct) || 90) + 1),
-            manualBid: null,
-            isFinal: false
-          })
-        : makeOption({ name: '옵션 1', targetSale: g.targetSale || 300000000 });
-      g.options.push(nextOpt);
-      saveCalcData();
-      renderCalc(false);
-      showToast('새 입찰가 옵션이 추가되었습니다.');
-    }
-
-    function duplicateOption(groupId, optId) {
-      const g = activeCalcTab().groups.find(x => x.id === groupId);
-      const idx = g?.options.findIndex(x => x.id === optId);
-      if (!g || idx === -1) return;
-      const src = g.options[idx];
-      const copy = makeOption({
-        ...JSON.parse(JSON.stringify(src)),
-        name: `${src.name} (복사)`,
-        isFinal: false
-      });
-      g.options.splice(idx + 1, 0, copy);
-      saveCalcData();
-      renderCalc(false);
-      showToast('옵션을 복제했습니다.');
-    }
-
-    async function deleteOption(groupId, optId) {
-      const g = activeCalcTab().groups.find(x => x.id === groupId);
-      if (!g) return;
-      if (g.options.length <= 1) {
-        await customDialog({ title: '삭제 불가', message: '물건당 최소 1개의 옵션은 유지해야 합니다.', mode: 'alert' });
-        return;
+    function migrateCalcState(raw) {
+      if (!raw || typeof raw !== 'object' || !Array.isArray(raw.tabs) || raw.tabs.length === 0) {
+        return createInitialCalcState();
       }
-      g.options = g.options.filter(x => x.id !== optId);
-      saveCalcData();
-      renderCalc(false);
-      showToast('옵션이 삭제되었습니다.');
-    }
+      const defaultRates = { ...DEFAULT_RATES, ...(raw.defaultRates || {}) };
+      const tabs = raw.tabs.map(t => {
+        let rawGroups = Array.isArray(t?.groups) ? t.groups : [];
+        // 구버전(items 단일 배열) 데이터인 경우 사건번호 기준으로 groups로 자동 그룹핑
+        if (rawGroups.length === 0 && Array.isArray(t?.items) && t.items.length > 0) {
+          const grouped = new Map();
+          t.items.forEach(item => {
+            const key = (item.caseNo || '미분류').trim();
+            if (!grouped.has(key)) {
+              grouped.set(key, {
+                id: uid('grp'),
+                caseNo: item.caseNo || '사건번호 미입력',
+                address: item.address || '',
+                memo: item.memo || '',
+                targetSale: Number(item.targetSale) || 300000000,
+                options: []
+              });
+            }
+            grouped.get(key).options.push(normalizeCalcOption(item, item.targetSale, defaultRates));
+          });
+          rawGroups = Array.from(grouped.values());
+        }
 
-    function toggleFinalOption(groupId, optId, evt) {
-      const g = activeCalcTab().groups.find(x => x.id === groupId);
-      if (!g) return;
-      const target = g.options.find(x => x.id === optId);
-      if (!target) return;
-      const willBeFinal = !target.isFinal;
-      g.options.forEach(o => { o.isFinal = (o.id === optId) ? willBeFinal : false; });
-      saveCalcData();
-      renderCalc(false);
-      if (willBeFinal) {
-        const cx = evt?.clientX || window.innerWidth / 2;
-        const cy = evt?.clientY || window.innerHeight * 0.4;
-        triggerConfetti(cx, cy);
-        showToast(`★ "${target.name}"을 최종 입찰가로 확정했습니다!`);
-      } else {
-        showToast('최종 확정을 해제했습니다.');
-      }
-    }
-
-    function sendGroupToLog(groupId) {
-      const g = activeCalcTab().groups.find(x => x.id === groupId);
-      if (!g) return;
-      const finalOpt = g.options.find(o => o.isFinal) || g.options[0];
-      const c = finalOpt ? calcOption(g, finalOpt) : { bid: 0 };
-
-      const existing = logState.properties.find(p => p.caseNo && p.caseNo.trim() === g.caseNo.trim());
-      if (existing) {
-        existing.bidAmount = c.bid;
-        logState.activePropertyId = existing.id;
-        showToast(`경매일지 "${existing.caseNo}"의 낙찰가/입찰가를 업데이트했습니다.`);
-      } else {
-        const newId = uid('prop');
-        logState.properties.push({
-          id: newId,
-          name: `${g.caseNo} ${g.address ? g.address.slice(0, 14) : ''}`.trim(),
-          caseNo: g.caseNo,
-          status: '입찰준비',
-          bidAmount: c.bid
+        const groups = rawGroups.map(g => {
+          const groupTargetSale = Number(g?.targetSale) || 300000000;
+          const rawOpts = Array.isArray(g?.options) && g.options.length > 0 ? g.options : [makeOption({ targetSale: groupTargetSale })];
+          return {
+            ...g,
+            id: g?.id || uid('grp'),
+            caseNo: g?.caseNo ?? '',
+            address: g?.address ?? '',
+            memo: g?.memo ?? '',
+            targetSale: groupTargetSale,
+            options: rawOpts.map(o => normalizeCalcOption(o, groupTargetSale, defaultRates))
+          };
         });
-        logState.activePropertyId = newId;
-        showToast(`"${g.caseNo}" 물건을 경매일지로 보냈습니다!`);
-      }
-      saveLogData();
-      triggerConfetti();
-      switchAppMode('log');
-    }
 
-    function updateOptField(groupId, optId, field, value, type = 'num') {
-      const g = activeCalcTab().groups.find(x => x.id === groupId);
-      const o = g?.options.find(x => x.id === optId);
-      if (!o) return;
-      if (type === 'str') o[field] = value;
-      else if (type === 'float') o[field] = Math.max(0, parseFloat(value) || 0);
-      else o[field] = Math.max(0, parseNum(value));
-      saveCalcData();
-      renderCalc(false);
-    }
-
-    function updateOptTargetSale(groupId, optId, rawValue) {
-      const g = activeCalcTab().groups.find(x => x.id === groupId);
-      const o = g?.options.find(x => x.id === optId);
-      if (!o) return;
-      const val = parseNum(rawValue);
-      o.targetSale = val > 0 ? val : 0;
-      if (o.manualBid && val > 0) {
-        o.bidPct = Number(((o.manualBid / val) * 100).toFixed(1));
-      }
-      saveCalcData();
-      renderCalc(false);
-    }
-
-    function updateOptManualBid(groupId, optId, rawValue) {
-      const g = activeCalcTab().groups.find(x => x.id === groupId);
-      const o = g?.options.find(x => x.id === optId);
-      if (!o) return;
-      const val = parseNum(rawValue);
-      const ts = Number(o.targetSale) || Number(g.targetSale) || 0;
-      o.manualBid = val > 0 ? val : null;
-      if (val > 0 && ts > 0) o.bidPct = Number(((val / ts) * 100).toFixed(1));
-      saveCalcData();
-      renderCalc(false);
-    }
-
-    function updateOptBidSlider(groupId, optId, pctVal) {
-      const g = activeCalcTab().groups.find(x => x.id === groupId);
-      const o = g?.options.find(x => x.id === optId);
-      if (!o) return;
-      o.bidPct = parseFloat(pctVal) || 90;
-      o.manualBid = null;
-
-      // 드래그 중에는 카드 전체 재렌더링 없이 해당 옵션 수치만 부드럽게 갱신
-      const card = document.querySelector(`article[data-opt-id="${optId}"]`);
-      if (card) {
-        const c = calcOption(g, o);
-        const setTxt = (role, txt) => {
-          const el = card.querySelector(`[data-role="${role}"]`);
-          if (el) el.textContent = txt;
+        return {
+          ...t,
+          id: t?.id || uid('tab'),
+          name: t?.name || '기본 탭',
+          groups
         };
-        const bidInput = card.querySelector('[data-role="bid-input"]');
-        if (bidInput) bidInput.value = fmt(c.bid);
-        setTxt('bid-pct-badge', `매도가 ${c.bidToTargetSale.toFixed(1)}%`);
-        setTxt('bid-mode-label', '슬라이더 연동');
-        setTxt('bid-kr', krUnit(c.bid));
-        setTxt('net-profit', fmt(c.netProfit));
-        setTxt('net-profit-kr', krUnit(c.netProfit));
-        setTxt('roi', `${c.roi.toFixed(1)}%`);
-        setTxt('equity-kr', `실투자 ${krUnit(c.totalEquity)}`);
-        setTxt('acq-tax', fmt(c.acqTax));
-        setTxt('finance-fee', fmt(c.financeFee));
-        setTxt('total-expense', fmt(c.totalExpense));
-        setTxt('pre-tax', fmt(c.preTaxProfit));
-        setTxt('cap-tax', fmt(c.capGainsTax));
-        setTxt('loan-amt', `${fmt(c.loanAmount)}원`);
-        setTxt('pure-gap', `${fmt(c.pureGap)}원`);
-        setTxt('total-equity', `${fmt(c.totalEquity)}원`);
-      }
+      });
+
+      const activeTabId = tabs.some(t => t.id === raw.activeTabId) ? raw.activeTabId : tabs[0].id;
+      return {
+        ...raw,
+        schemaVersion: SCHEMA_VERSION,
+        activeTabId,
+        defaultRates,
+        tabs
+      };
     }
 
-    function commitOptBidSlider() {
-      saveCalcData();
-      renderCalc(false);
+    function loadCalcData() {
+      try {
+        const raw = localStorage.getItem(CALC_STORAGE_KEY);
+        if (raw) return migrateCalcState(JSON.parse(raw));
+      } catch (e) { console.error(e); }
+      return migrateCalcState(null);
     }
 
-    function updateOptInterior(groupId, optId, key, rawValue) {
-      const g = activeCalcTab().groups.find(x => x.id === groupId);
-      const o = g?.options.find(x => x.id === optId);
-      if (!o) return;
-      if (!o.interior) o.interior = {};
-      o.interior[key] = Math.max(0, parseNum(rawValue));
-      saveCalcData();
-      renderCalc(false);
+    calcState = loadCalcData();
+
+    function saveCalcData(skipAutoSync = false) {
+      calcState.schemaVersion = SCHEMA_VERSION;
+      localStorage.setItem(CALC_STORAGE_KEY, JSON.stringify(calcState));
+      if (!skipAutoSync) triggerAutoPushIfEnabled();
     }
 
-    function toggleOptAccordion(groupId, optId, prop) {
-      const g = activeCalcTab().groups.find(x => x.id === groupId);
-      const o = g?.options.find(x => x.id === optId);
-      if (!o) return;
-      o[prop] = !o[prop];
-      renderCalc(false);
+    function getActiveCalcTab() {
+      return calcState.tabs.find(t => t.id === calcState.activeTabId) || calcState.tabs[0];
     }
 
-    function selectCaseFilter(id) {
-      selectedCaseFilter = id;
-      renderCalc(true);
+    function computeOption(group, opt) {
+      const targetSale = Number(opt.targetSale) > 0 ? Number(opt.targetSale) : (Number(group.targetSale) || 0);
+      const bidPrice = (opt.manualBid !== null && opt.manualBid !== undefined && !isNaN(opt.manualBid))
+        ? Number(opt.manualBid)
+        : Math.round(targetSale * (Number(opt.bidPct || 0) / 100));
+      const bidToSalePct = targetSale > 0 ? (bidPrice / targetSale) * 100 : 0;
+
+      const interiorTotal = INTERIOR_KEYS.reduce((sum, k) => sum + (Number(opt.interior?.[k.key]) || 0), 0);
+      const acqTax = Math.round(bidPrice * (Number(opt.acqTaxRate || 0) / 100));
+      const financeCost = Math.round(bidPrice * (Number(opt.financeRate || 0) / 100));
+      const brokerage = Math.round(targetSale * (Number(opt.brokerageRate || 0) / 100));
+      const unpaidFee = Number(opt.unpaidFee) || 0;
+      const evictionFee = Number(opt.evictionFee) || 0;
+
+      const totalExpense = acqTax + unpaidFee + evictionFee + interiorTotal + financeCost + brokerage;
+      const grossProfit = targetSale - bidPrice - totalExpense;
+      const capGainsTax = grossProfit > 0 ? Math.round(grossProfit * (Number(opt.capGainsTaxRate || 0) / 100)) : 0;
+      const netProfit = grossProfit - capGainsTax;
+
+      const loanAmount = Math.round(bidPrice * (Number(opt.loanRate || 0) / 100));
+      const equityGap = bidPrice - loanAmount;
+      const totalCashNeeded = equityGap + totalExpense;
+      const roi = totalCashNeeded > 0 ? (netProfit / totalCashNeeded) * 100 : 0;
+
+      return {
+        targetSale, bidPrice, bidToSalePct,
+        interiorTotal, acqTax, financeCost, brokerage, unpaidFee, evictionFee,
+        totalExpense, grossProfit, capGainsTax, netProfit,
+        loanAmount, equityGap, totalCashNeeded, roi
+      };
     }
 
-    function toggleOnlyFinal() {
-      onlyFinal = !onlyFinal;
-      renderCalc(true);
-    }
+    function renderCalc(animateCards = false) {
+      const tab = getActiveCalcTab();
+      if (!tab) return;
 
-    function setCalcViewMode(mode) {
-      calcViewMode = mode;
-      renderCalc(true);
-    }
-
-    function renderCalc(animate = false) {
-      const tab = activeCalcTab();
-      const query = (document.getElementById('calcSearchInput')?.value || '').trim().toLowerCase();
-
-      // 1. 탭 바
-      document.getElementById('calcTabsBar').innerHTML = calcState.tabs.map(t => {
+      // 탭 바 렌더링
+      const tabsBar = document.getElementById('calcTabsBar');
+      tabsBar.innerHTML = calcState.tabs.map(t => {
         const active = t.id === tab.id;
         return `
-          <button onclick="switchCalcTab('${t.id}')"
-            class="px-4 py-2 rounded-2xl text-xs font-extrabold whitespace-nowrap border ${active
-              ? 'bg-[#111827] text-white border-[#111827] dark:bg-white dark:text-gray-900 dark:border-white shadow-md'
-              : 'bg-white/80 dark:bg-white/5 text-gray-600 dark:text-gray-300 border-gray-200/80 dark:border-white/10 hover:bg-white dark:hover:bg-white/10'}">
-            ${escapeHTML(t.name)} <span class="opacity-60 ml-1">(${t.groups.length})</span>
+          <button onclick="selectCalcTab('${t.id}')"
+            class="px-4 py-2 rounded-2xl text-xs font-extrabold whitespace-nowrap transition-all ${active
+              ? 'bg-[#111827] text-white dark:bg-white dark:text-gray-900 shadow-md'
+              : 'bg-white/75 dark:bg-white/5 text-gray-600 dark:text-gray-300 border border-gray-200/70 dark:border-white/10 hover:bg-white dark:hover:bg-white/10'}">
+            ${escapeHTML(t.name)} <span class="opacity-60 ml-1">${t.groups.length}</span>
           </button>`;
       }).join('');
 
-      // 2. KPI 요약 바
-      let finalCount = 0, bestProfit = -Infinity, bestRoi = -Infinity;
-      tab.groups.forEach(g => {
-        if (g.options.some(o => o.isFinal)) finalCount++;
-        g.options.forEach(o => {
-          const c = calcOption(g, o);
-          if (c.netProfit > bestProfit) bestProfit = c.netProfit;
-          if (c.roi > bestRoi) bestRoi = c.roi;
-        });
-      });
+      // 필터 버튼 상태
+      const onlyFinalBtn = document.getElementById('onlyFinalBtn');
+      onlyFinalBtn.className = onlyFinal
+        ? 'px-4 py-2.5 rounded-2xl text-xs font-extrabold border flex items-center gap-1.5 bg-amber-50 dark:bg-amber-950/50 border-amber-400 text-amber-600 dark:text-amber-300 shadow-sm'
+        : 'px-4 py-2.5 rounded-2xl text-xs font-extrabold border flex items-center gap-1.5 bg-white/80 dark:bg-white/5 border-gray-200/80 dark:border-white/10 text-gray-600 dark:text-gray-300';
 
-      document.getElementById('calcKpiBar').innerHTML = `
-        <div class="glass-panel spotlight-card rounded-3xl p-4 sm:p-5">
-          <div class="text-xs font-bold text-gray-500 dark:text-gray-400">검토 중인 물건</div>
-          <div class="text-2xl sm:text-3xl font-black mt-1.5 tabular-nums">${tab.groups.length}<span class="text-sm font-bold text-gray-400 ml-1">건</span></div>
-        </div>
-        <div class="glass-panel spotlight-card rounded-3xl p-4 sm:p-5 border-amber-300/60 dark:border-amber-500/30">
-          <div class="text-xs font-bold text-amber-600 dark:text-amber-400 flex items-center gap-1"><i data-lucide="star" class="w-3.5 h-3.5 fill-amber-500"></i> 최종 확정 물건</div>
-          <div class="text-2xl sm:text-3xl font-black mt-1.5 text-amber-600 dark:text-amber-400 tabular-nums">${finalCount}<span class="text-sm font-bold opacity-70 ml-1">/ ${tab.groups.length}</span></div>
-        </div>
-        <div class="glass-panel spotlight-card rounded-3xl p-4 sm:p-5">
-          <div class="text-xs font-bold text-emerald-600 dark:text-emerald-400">최고 세후 순수익</div>
-          <div class="text-xl sm:text-2xl font-black mt-1.5 text-emerald-600 dark:text-emerald-400 tabular-nums truncate">${bestProfit === -Infinity ? '-' : krUnit(bestProfit)}</div>
-        </div>
-        <div class="glass-panel spotlight-card rounded-3xl p-4 sm:p-5">
-          <div class="text-xs font-bold text-[#3182f6] dark:text-blue-400">최고 수익률 (ROI)</div>
-          <div class="text-2xl sm:text-3xl font-black mt-1.5 text-[#3182f6] dark:text-blue-400 tabular-nums">${bestRoi === -Infinity ? '-' : bestRoi.toFixed(1) + '%'}</div>
-        </div>`;
+      const cardsBtn = document.getElementById('calcViewCardsBtn');
+      const tableBtn = document.getElementById('calcViewTableBtn');
+      const activeViewCls = 'px-3.5 py-2 rounded-xl text-xs font-extrabold flex items-center gap-1.5 bg-white dark:bg-[#1e2430] text-gray-900 dark:text-white shadow-sm';
+      const idleViewCls = 'px-3.5 py-2 rounded-xl text-xs font-extrabold flex items-center gap-1.5 text-gray-500 dark:text-gray-400';
+      cardsBtn.className = calcViewMode === 'cards' ? activeViewCls : idleViewCls;
+      tableBtn.className = calcViewMode === 'table' ? activeViewCls : idleViewCls;
 
-      // 3. 필터 버튼 스타일
-      const onlyBtn = document.getElementById('onlyFinalBtn');
-      onlyBtn.className = `px-4 py-2.5 rounded-2xl text-xs font-extrabold border flex items-center gap-1.5 transition-all ${onlyFinal
-        ? 'bg-amber-500 text-white border-amber-500 shadow-lg shadow-amber-500/25'
-        : 'bg-white/80 dark:bg-white/5 text-gray-600 dark:text-gray-300 border-gray-200/80 dark:border-white/10 hover:bg-amber-50 dark:hover:bg-amber-950/30'}`;
-
-      const cBtn = document.getElementById('calcViewCardsBtn');
-      const tBtn = document.getElementById('calcViewTableBtn');
-      cBtn.className = `px-3.5 py-2 rounded-xl text-xs font-extrabold flex items-center gap-1.5 ${calcViewMode === 'cards' ? 'bg-white dark:bg-[#1e2430] text-gray-900 dark:text-white shadow-sm' : 'text-gray-500 dark:text-gray-400'}`;
-      tBtn.className = `px-3.5 py-2 rounded-xl text-xs font-extrabold flex items-center gap-1.5 ${calcViewMode === 'table' ? 'bg-white dark:bg-[#1e2430] text-gray-900 dark:text-white shadow-sm' : 'text-gray-500 dark:text-gray-400'}`;
-
-      // 4. 사건 필터 칩
-      document.getElementById('caseFilterChips').innerHTML = [
-        `<button onclick="selectCaseFilter('ALL')" class="px-3.5 py-1.5 rounded-full text-xs font-extrabold whitespace-nowrap ${selectedCaseFilter === 'ALL'
-          ? 'bg-[#3182f6] text-white shadow-sm'
-          : 'bg-gray-100 dark:bg-white/5 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-white/10'}">전체 사건 (${tab.groups.length})</button>`,
+      // 사건번호 필터 칩
+      const chipsBar = document.getElementById('caseFilterChips');
+      chipsBar.innerHTML = [
+        `<button onclick="setCaseFilter('ALL')" class="px-3.5 py-1.5 rounded-full text-xs font-extrabold whitespace-nowrap ${selectedCaseFilter === 'ALL' ? 'bg-[#3182f6] text-white shadow-sm' : 'bg-gray-100 dark:bg-white/10 text-gray-600 dark:text-gray-300'}">전체 사건 (${tab.groups.length})</button>`,
         ...tab.groups.map(g => {
           const hasFinal = g.options.some(o => o.isFinal);
           const active = selectedCaseFilter === g.id;
           return `
-            <button onclick="selectCaseFilter('${g.id}')" class="px-3.5 py-1.5 rounded-full text-xs font-extrabold whitespace-nowrap flex items-center gap-1 ${active
-              ? 'bg-[#3182f6] text-white shadow-sm'
-              : 'bg-gray-100 dark:bg-white/5 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-white/10'}">
+            <button onclick="setCaseFilter('${g.id}')"
+              class="px-3.5 py-1.5 rounded-full text-xs font-extrabold whitespace-nowrap flex items-center gap-1.5 ${active
+                ? 'bg-[#111827] text-white dark:bg-white dark:text-gray-900 shadow-sm'
+                : 'bg-gray-100 dark:bg-white/10 text-gray-600 dark:text-gray-300'}">
               ${hasFinal ? '<span class="text-amber-400">★</span>' : ''}
               <span>${escapeHTML(g.caseNo || '사건번호 미입력')}</span>
             </button>`;
         })
       ].join('');
 
-      // 5. 필터링된 그룹 렌더링
-      const filtered = tab.groups.filter(g => {
+      // 검색 + 필터 적용
+      const q = (document.getElementById('calcSearchInput')?.value || '').trim().toLowerCase();
+      let visibleGroups = tab.groups.filter(g => {
         if (selectedCaseFilter !== 'ALL' && g.id !== selectedCaseFilter) return false;
-        if (onlyFinal && !g.options.some(o => o.isFinal)) return false;
-        if (query) {
+        if (q) {
           const hay = `${g.caseNo} ${g.address} ${g.memo} ${g.options.map(o => o.name).join(' ')}`.toLowerCase();
-          if (!hay.includes(query)) return false;
+          if (!hay.includes(q)) return false;
         }
+        if (onlyFinal && !g.options.some(o => o.isFinal)) return false;
         return true;
       });
 
+      // KPI 집계
+      let totalOptions = 0, finalCount = 0, bestNet = -Infinity, bestRoi = -Infinity;
+      tab.groups.forEach(g => {
+        g.options.forEach(o => {
+          totalOptions++;
+          if (o.isFinal) finalCount++;
+          const c = computeOption(g, o);
+          if (c.netProfit > bestNet) bestNet = c.netProfit;
+          if (c.roi > bestRoi) bestRoi = c.roi;
+        });
+      });
+
+      document.getElementById('calcKpiBar').innerHTML = `
+        <div class="glass-panel spotlight-card rounded-3xl p-4 sm:p-5">
+          <div class="text-xs font-bold text-gray-400">검토 물건 / 옵션</div>
+          <div class="mt-1.5 text-2xl sm:text-3xl font-black tabular-nums">${tab.groups.length}<span class="text-sm font-bold text-gray-400 ml-1">건</span> <span class="text-base font-extrabold text-[#3182f6]">/ ${totalOptions}안</span></div>
+        </div>
+        <div class="glass-panel spotlight-card rounded-3xl p-4 sm:p-5">
+          <div class="text-xs font-bold text-amber-500 flex items-center gap-1"><i data-lucide="star" class="w-3.5 h-3.5 fill-amber-400"></i>최종 확정 입찰가</div>
+          <div class="mt-1.5 text-2xl sm:text-3xl font-black tabular-nums text-amber-500">${finalCount}<span class="text-sm font-bold text-gray-400 ml-1">건 확정</span></div>
+        </div>
+        <div class="glass-panel spotlight-card rounded-3xl p-4 sm:p-5">
+          <div class="text-xs font-bold text-gray-400">최고 세후 순수익</div>
+          <div class="mt-1.5 text-2xl sm:text-3xl font-black tabular-nums text-emerald-600 dark:text-emerald-400">${bestNet === -Infinity ? '-' : formatMan(bestNet)}</div>
+        </div>
+        <div class="glass-panel spotlight-card rounded-3xl p-4 sm:p-5">
+          <div class="text-xs font-bold text-gray-400">최고 수익률 (ROI)</div>
+          <div class="mt-1.5 text-2xl sm:text-3xl font-black tabular-nums text-[#3182f6] dark:text-blue-400">${bestRoi === -Infinity ? '-' : bestRoi.toFixed(1) + '%'}</div>
+        </div>`;
+
       const container = document.getElementById('calcGroupsContainer');
       const emptyEl = document.getElementById('calcEmptyState');
-      if (filtered.length === 0) {
+
+      if (visibleGroups.length === 0) {
         container.innerHTML = '';
         emptyEl.classList.remove('hidden');
-      } else {
-        emptyEl.classList.add('hidden');
-        container.innerHTML = filtered.map((g, idx) => renderCaseGroup(g, idx, animate)).join('');
+        refreshIcons();
+        return;
       }
-      lucide.createIcons();
-    }
+      emptyEl.classList.add('hidden');
 
-    function renderCaseGroup(g, groupIdx = 0, animate = false) {
-      const visibleOptions = onlyFinal ? g.options.filter(o => o.isFinal) : g.options;
-      const finalOpt = g.options.find(o => o.isFinal);
-      const finalCalc = finalOpt ? calcOption(g, finalOpt) : null;
-      const animClass = animate ? 'animate-card' : '';
-      const animStyle = animate ? `style="animation-delay:${Math.min(groupIdx * 70, 280)}ms"` : '';
+      container.innerHTML = visibleGroups.map(g => {
+        const opts = onlyFinal ? g.options.filter(o => o.isFinal) : g.options;
+        const finalOpt = g.options.find(o => o.isFinal);
+        const finalCalc = finalOpt ? computeOption(g, finalOpt) : null;
 
-      return `
-        <section ${animStyle} class="${animClass} glass-panel rounded-[28px] overflow-hidden">
-          <!-- 사건 헤더 -->
-          <div class="p-5 sm:p-6 border-b border-gray-200/70 dark:border-white/10 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-            <div class="flex-1 min-w-0 space-y-2">
-              <div class="flex flex-wrap items-center gap-2.5">
-                <input type="text" value="${escapeHTML(g.caseNo)}" onchange="updateGroupField('${g.id}', 'caseNo', this.value)"
-                  placeholder="사건번호" class="text-lg sm:text-xl font-black text-[#3182f6] dark:text-blue-400 bg-transparent border-b border-transparent hover:border-blue-300 focus:border-[#3182f6] focus:outline-none w-44 sm:w-52" />
-                ${finalOpt ? `
-                  <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-100 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300 border border-amber-300/70 dark:border-amber-700/60 text-xs font-extrabold">
-                    ★ 최종 확정: ${escapeHTML(finalOpt.name)} · ${krUnit(finalCalc.bid)} (순수익 ${krUnit(finalCalc.netProfit)})
-                  </span>` : `
-                  <span class="inline-flex items-center px-2.5 py-1 rounded-full bg-gray-100 dark:bg-white/10 text-gray-500 dark:text-gray-400 text-[11px] font-bold">미확정</span>`}
+        const bodyHtml = calcViewMode === 'cards'
+          ? `<div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-5">${opts.map((o, idx) => renderOptionCardHTML(g, o, idx, animateCards)).join('')}</div>`
+          : renderOptionTableHTML(g, opts);
+
+        return `
+          <section class="glass-panel rounded-[32px] p-5 sm:p-6 space-y-5">
+            <!-- 사건번호 슬림 헤더 -->
+            <div class="flex flex-wrap items-start justify-between gap-4 pb-4 border-b border-gray-200/70 dark:border-white/10">
+              <div class="space-y-2 flex-1 min-w-[240px]">
+                <div class="flex items-center gap-2.5 flex-wrap">
+                  <input type="text" value="${escapeHTML(g.caseNo)}" onchange="updateGroupField('${g.id}', 'caseNo', this.value)"
+                    placeholder="사건번호 (예: 2026타경52)"
+                    class="text-lg sm:text-xl font-black tracking-tight bg-transparent border-b border-transparent hover:border-gray-300 dark:hover:border-white/20 focus:border-[#3182f6] focus:outline-none px-1 py-0.5 text-[#3182f6] dark:text-blue-400 w-48 sm:w-56" />
+                  ${finalCalc ? `
+                    <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-300/80 dark:border-amber-700/60">
+                      ★ 최종 확정 ${formatNumber(finalCalc.bidPrice)}원 (순수익 ${formatMan(finalCalc.netProfit)} · ROI ${finalCalc.roi.toFixed(1)}%)
+                    </span>` : ''}
+                </div>
+                <input type="text" value="${escapeHTML(g.address)}" onchange="updateGroupField('${g.id}', 'address', this.value)"
+                  placeholder="소재지 / 아파트명 입력..."
+                  class="w-full text-sm font-bold text-gray-800 dark:text-gray-200 bg-transparent border-b border-transparent hover:border-gray-300 dark:hover:border-white/20 focus:border-[#3182f6] focus:outline-none px-1 py-0.5" />
+                <input type="text" value="${escapeHTML(g.memo)}" onchange="updateGroupField('${g.id}', 'memo', this.value)"
+                  placeholder="물건 메모 (임장 소감, 거래 분위기 등)..."
+                  class="w-full text-xs font-medium text-gray-500 dark:text-gray-400 bg-transparent border-b border-transparent hover:border-gray-300 dark:hover:border-white/20 focus:border-[#3182f6] focus:outline-none px-1 py-0.5" />
               </div>
-              <input type="text" value="${escapeHTML(g.address)}" onchange="updateGroupField('${g.id}', 'address', this.value)"
-                placeholder="물건 주소 및 단지명 입력" class="w-full text-sm font-bold text-gray-800 dark:text-gray-200 bg-transparent focus:outline-none" />
-              <input type="text" value="${escapeHTML(g.memo || '')}" onchange="updateGroupField('${g.id}', 'memo', this.value)"
-                placeholder="현장 임장 메모, 호가 분위기, 특이사항..." class="w-full text-xs text-gray-500 dark:text-gray-400 bg-transparent focus:outline-none" />
+
+              <div class="flex items-center gap-2 shrink-0 flex-wrap">
+                <button onclick="addOptionToGroup('${g.id}')" class="btn-shine px-3.5 py-2 rounded-2xl bg-blue-50 hover:bg-blue-100 dark:bg-blue-950/50 dark:hover:bg-blue-950/80 text-[#3182f6] dark:text-blue-300 text-xs font-extrabold flex items-center gap-1.5">
+                  <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                  <span>옵션 추가</span>
+                </button>
+                <button onclick="sendGroupToLog('${g.id}')" class="px-3.5 py-2 rounded-2xl bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/50 dark:hover:bg-emerald-950/80 text-emerald-700 dark:text-emerald-300 text-xs font-extrabold flex items-center gap-1.5">
+                  <i data-lucide="send" class="w-3.5 h-3.5"></i>
+                  <span>일지로 보내기</span>
+                </button>
+                <button onclick="deleteCaseGroup('${g.id}')" title="물건 삭제" class="p-2 rounded-2xl bg-gray-100 hover:bg-red-50 dark:bg-white/5 dark:hover:bg-red-950/40 text-gray-400 hover:text-red-500">
+                  <i data-lucide="trash-2" class="w-4 h-4"></i>
+                </button>
+              </div>
             </div>
 
-            <div class="flex items-center gap-2 shrink-0 flex-wrap">
-              <button onclick="addOptionToGroup('${g.id}')" class="btn-shine px-4 py-2.5 rounded-2xl bg-[#3182f6] hover:bg-[#1b64da] text-white text-xs font-extrabold flex items-center gap-1.5 shadow-md shadow-blue-500/20">
-                <i data-lucide="plus" class="w-3.5 h-3.5"></i>
-                <span>옵션 추가</span>
-              </button>
-              <button onclick="sendGroupToLog('${g.id}')" class="px-4 py-2.5 rounded-2xl bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/40 dark:hover:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-800/50 text-xs font-extrabold flex items-center gap-1.5">
-                <i data-lucide="send" class="w-3.5 h-3.5"></i>
-                <span>일지로 보내기</span>
-              </button>
-              <button onclick="deleteCaseGroup('${g.id}')" title="물건 삭제" class="p-2.5 rounded-2xl bg-gray-100 dark:bg-white/5 hover:bg-red-50 dark:hover:bg-red-950/40 text-gray-400 hover:text-red-500">
-                <i data-lucide="trash-2" class="w-4 h-4"></i>
-              </button>
-            </div>
-          </div>
+            ${bodyHtml}
+          </section>`;
+      }).join('');
 
-          <!-- 옵션 비교 영역 -->
-          <div class="p-4 sm:p-6 bg-gray-50/50 dark:bg-black/20">
-            ${calcViewMode === 'cards' ? `
-              <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5 items-start">
-                ${visibleOptions.map((o, oIdx) => renderOptionCard(g, o, oIdx, animate)).join('')}
-              </div>
-            ` : `
-              <div class="overflow-x-auto bg-white dark:bg-[#161a22] rounded-2xl border border-gray-200/70 dark:border-white/10">
-                <table class="w-full text-left border-collapse text-xs">
-                  <thead>
-                    <tr class="border-b border-gray-200/70 dark:border-white/10 bg-gray-50/80 dark:bg-white/5 text-gray-500 dark:text-gray-400 font-extrabold">
-                      <th class="py-3 px-3.5">확정</th>
-                      <th class="py-3 px-3.5">옵션명</th>
-                      <th class="py-3 px-3.5 text-right">적정매도가</th>
-                      <th class="py-3 px-3.5 text-right">입찰가 (매도가%)</th>
-                      <th class="py-3 px-3.5 text-right">총 필요경비</th>
-                      <th class="py-3 px-3.5 text-right">세후 순수익</th>
-                      <th class="py-3 px-3.5 text-right">ROI</th>
-                      <th class="py-3 px-3.5 text-right">실투자금</th>
-                    </tr>
-                  </thead>
-                  <tbody class="divide-y divide-gray-100 dark:divide-white/5 tabular-nums">
-                    ${visibleOptions.map(o => {
-                      const c = calcOption(g, o);
-                      return `
-                        <tr class="${o.isFinal ? 'bg-amber-50/70 dark:bg-amber-950/25' : 'hover:bg-gray-50 dark:hover:bg-white/5'}">
-                          <td class="py-3 px-3.5">
-                            <button onclick="toggleFinalOption('${g.id}', '${o.id}', event)" class="px-2.5 py-1 rounded-xl font-extrabold ${o.isFinal ? 'bg-amber-500 text-white' : 'bg-gray-100 dark:bg-white/10 text-gray-500'}">
-                              ${o.isFinal ? '★ 확정' : '선택'}
-                            </button>
-                          </td>
-                          <td class="py-3 px-3.5 font-extrabold text-gray-900 dark:text-white">${escapeHTML(o.name)}</td>
-                          <td class="py-3 px-3.5 text-right font-bold">${fmt(c.targetSale)}</td>
-                          <td class="py-3 px-3.5 text-right font-black text-[#3182f6] dark:text-blue-400">${fmt(c.bid)} <span class="text-[10px] opacity-70">(${c.bidToTargetSale.toFixed(1)}%)</span></td>
-                          <td class="py-3 px-3.5 text-right text-rose-500 font-bold">${fmt(c.totalExpense)}</td>
-                          <td class="py-3 px-3.5 text-right font-black ${c.netProfit >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-500'}">${fmt(c.netProfit)}</td>
-                          <td class="py-3 px-3.5 text-right font-black text-[#3182f6] dark:text-blue-400">${c.roi.toFixed(1)}%</td>
-                          <td class="py-3 px-3.5 text-right font-bold">${fmt(c.totalEquity)}</td>
-                        </tr>`;
-                    }).join('')}
-                  </tbody>
-                </table>
-              </div>
-            `}
-          </div>
-        </section>`;
+      refreshIcons();
     }
 
-    function renderOptionCard(g, o, optIdx = 0, animate = false) {
-      const c = calcOption(g, o);
-      const isFinal = Boolean(o.isFinal);
-      const profitPositive = c.netProfit >= 0;
-      const animClass = animate ? 'animate-card' : '';
-      const animStyle = animate ? `style="animation-delay:${Math.min(optIdx * 65, 260)}ms"` : '';
-
-      const capPresetsHtml = CAP_TAX_PRESETS.map(r => `
-        <button type="button" onclick="updateOptField('${g.id}', '${o.id}', 'capGainsTaxRate', ${r}, 'float')"
-          class="px-2 py-1 rounded-lg text-[11px] font-bold border ${Number(o.capGainsTaxRate) === r
-            ? 'bg-[#3182f6] text-white border-[#3182f6] shadow-sm'
-            : 'bg-white dark:bg-[#181b1f] text-gray-600 dark:text-gray-300 border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-800'}">${r}%</button>
-      `).join('');
+    function renderOptionCardHTML(g, o, idx, animateCards) {
+      const c = computeOption(g, o);
+      const isPos = c.netProfit >= 0;
+      const animClass = animateCards ? 'animate-card' : '';
+      const delayStyle = animateCards ? `style="animation-delay:${Math.min(idx * 55, 220)}ms"` : '';
+      const finalCls = o.isFinal ? 'final-card bg-gradient-to-b from-amber-50/75 to-white dark:from-amber-950/25 dark:to-[#161a22]' : 'bg-white/85 dark:bg-[#1a1f29]/85 border-gray-200/80 dark:border-white/10';
 
       return `
-        <article data-opt-id="${o.id}" ${animStyle} class="${animClass} spotlight-card bg-white/95 dark:bg-[#161a22]/95 rounded-3xl border-2 overflow-hidden flex flex-col ${isFinal ? 'final-card' : 'border-gray-200/80 dark:border-white/10 hover:border-blue-300/70 dark:hover:border-blue-500/40'}">
-          <!-- 옵션 헤더 -->
-          <div class="px-4 sm:px-5 py-3.5 border-b border-gray-100 dark:border-white/10 flex items-center justify-between gap-2 ${isFinal ? 'bg-amber-50/80 dark:bg-amber-950/35' : 'bg-gray-50/60 dark:bg-white/[0.02]'}">
-            <input type="text" value="${escapeHTML(o.name)}" onchange="updateOptField('${g.id}', '${o.id}', 'name', this.value, 'str')"
-              class="text-sm font-extrabold text-gray-900 dark:text-white bg-transparent focus:outline-none min-w-0 flex-1" />
+        <article data-opt-id="${o.id}" ${delayStyle} class="${animClass} spotlight-card rounded-3xl p-5 border-2 ${finalCls} flex flex-col justify-between gap-4">
+          <!-- 상단: 옵션명 + 최종 확정 + 복제/삭제 -->
+          <div class="flex items-center justify-between gap-2">
+            <input type="text" value="${escapeHTML(o.name)}" onchange="updateOptionField('${g.id}','${o.id}','name',this.value)"
+              class="font-extrabold text-base text-gray-900 dark:text-white bg-transparent border-b border-transparent hover:border-gray-300 focus:border-[#3182f6] focus:outline-none min-w-0 flex-1" />
             <div class="flex items-center gap-1 shrink-0">
-              <button type="button" onclick="toggleFinalOption('${g.id}', '${o.id}', event)"
-                class="px-3 py-1.5 rounded-xl text-xs font-extrabold flex items-center gap-1 ${isFinal
-                  ? 'bg-gradient-to-r from-amber-500 to-orange-500 text-white shadow-md shadow-amber-500/30'
-                  : 'bg-white dark:bg-white/10 text-gray-600 dark:text-gray-300 border border-gray-200 dark:border-white/10 hover:border-amber-400 hover:text-amber-600'}">
-                <i data-lucide="star" class="w-3.5 h-3.5 ${isFinal ? 'fill-white' : ''}"></i>
-                <span>${isFinal ? '최종 확정됨' : '최종 확정'}</span>
+              <button onclick="toggleFinalOption('${g.id}','${o.id}', event)"
+                class="px-3 py-1.5 rounded-xl text-xs font-extrabold flex items-center gap-1 ${o.isFinal
+                  ? 'bg-amber-500 text-white shadow-md shadow-amber-500/30'
+                  : 'bg-gray-100 dark:bg-white/10 text-gray-600 dark:text-gray-300 hover:bg-amber-50 hover:text-amber-600'}">
+                <i data-lucide="star" class="w-3.5 h-3.5 ${o.isFinal ? 'fill-white' : ''}"></i>
+                <span>${o.isFinal ? '확정됨' : '최종 확정'}</span>
               </button>
-              <button type="button" onclick="duplicateOption('${g.id}', '${o.id}')" title="옵션 복제" class="p-1.5 rounded-xl text-gray-400 hover:text-[#3182f6] hover:bg-blue-50 dark:hover:bg-blue-950/40">
-                <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+              <button onclick="duplicateOption('${g.id}','${o.id}')" title="옵션 복제" class="p-1.5 rounded-xl text-gray-400 hover:bg-gray-100 dark:hover:bg-white/10 hover:text-[#3182f6]">
+                <i data-lucide="copy" class="w-4 h-4"></i>
               </button>
-              <button type="button" onclick="deleteOption('${g.id}', '${o.id}')" title="옵션 삭제" class="p-1.5 rounded-xl text-gray-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/40">
-                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+              <button onclick="deleteOption('${g.id}','${o.id}')" title="옵션 삭제" class="p-1.5 rounded-xl text-gray-400 hover:bg-red-50 dark:hover:bg-red-950/40 hover:text-red-500">
+                <i data-lucide="x" class="w-4 h-4"></i>
               </button>
             </div>
           </div>
 
-          <!-- 핵심 금액 영역 -->
-          <div class="p-4 sm:p-5 space-y-4 border-b border-gray-100 dark:border-white/10">
-            <!-- 옵션별 개별 적정매도가 -->
-            <div class="bg-gray-50/90 dark:bg-white/5 rounded-2xl p-3 border border-gray-200/70 dark:border-white/10">
-              <div class="flex items-center justify-between mb-1">
-                <span class="text-[11px] font-extrabold text-gray-500 dark:text-gray-400">이 옵션의 적정매도가</span>
-                <span class="text-[11px] font-bold text-gray-400">${krUnit(c.targetSale)}</span>
-              </div>
-              <div class="flex items-baseline gap-1">
-                <input type="text" value="${fmt(c.targetSale)}" onchange="updateOptTargetSale('${g.id}', '${o.id}', this.value)"
-                  class="w-full text-base font-extrabold tabular-nums text-gray-900 dark:text-white bg-transparent focus:outline-none" />
-                <span class="text-xs font-bold text-gray-400">원</span>
-              </div>
+          <!-- 핵심 KPI 하이라이트 박스 -->
+          <div class="grid grid-cols-2 gap-2.5">
+            <div class="rounded-2xl p-3.5 ${isPos ? 'bg-emerald-50/80 dark:bg-emerald-950/35 border border-emerald-200/70 dark:border-emerald-800/40' : 'bg-red-50/80 dark:bg-red-950/35 border border-red-200/70 dark:border-red-800/40'}">
+              <div class="text-[11px] font-bold ${isPos ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'}">세후 순수익</div>
+              <div data-field="netProfit" class="text-lg font-black tabular-nums mt-0.5 ${isPos ? 'text-emerald-700 dark:text-emerald-300' : 'text-red-700 dark:text-red-300'}">${formatNumber(c.netProfit)}원</div>
             </div>
-
-            <!-- 입찰가 + 실시간 슬라이더 -->
-            <div>
-              <div class="flex items-center justify-between mb-1.5">
-                <span class="text-xs font-bold text-gray-500 dark:text-gray-400 flex items-center gap-1.5">
-                  입찰가
-                  <span data-role="bid-pct-badge" class="px-2 py-0.5 rounded-lg text-[11px] font-extrabold tabular-nums ${isFinal ? 'bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300' : 'bg-blue-50 dark:bg-blue-950/70 text-[#3182f6] dark:text-blue-400'}">매도가 ${c.bidToTargetSale.toFixed(1)}%</span>
-                </span>
-                <span data-role="bid-mode-label" class="text-[11px] font-medium text-gray-400">${o.manualBid ? '직접 입력' : '슬라이더 연동'}</span>
-              </div>
-              <div class="flex items-baseline gap-1.5">
-                <input data-role="bid-input" type="text" value="${fmt(c.bid)}" onchange="updateOptManualBid('${g.id}', '${o.id}', this.value)"
-                  class="text-2xl sm:text-[28px] font-black tracking-tight tabular-nums bg-transparent border-b-2 focus:outline-none w-full ${isFinal ? 'text-amber-600 dark:text-amber-400 border-amber-300 dark:border-amber-700' : 'text-[#3182f6] dark:text-blue-400 border-blue-200 dark:border-blue-800'}" />
-                <span class="text-sm font-extrabold text-gray-400">원</span>
-              </div>
-              <div data-role="bid-kr" class="text-xs font-bold mt-1 ${isFinal ? 'text-amber-600 dark:text-amber-400' : 'text-[#3182f6] dark:text-blue-400'}">${krUnit(c.bid)}</div>
-              <input type="range" min="60" max="105" step="0.5" value="${Math.min(105, Math.max(60, Number(o.bidPct) || 90))}"
-                oninput="updateOptBidSlider('${g.id}', '${o.id}', this.value)"
-                onchange="commitOptBidSlider()"
-                class="bid-slider ${isFinal ? 'final-slider' : ''} w-full mt-3" />
-            </div>
-
-            <!-- 세후 순수익 & ROI 벤토 카드 -->
-            <div class="grid grid-cols-2 gap-2.5 pt-1">
-              <div class="rounded-2xl p-3.5 border ${profitPositive ? 'bg-emerald-50/85 dark:bg-emerald-950/35 border-emerald-200/80 dark:border-emerald-800/50' : 'bg-red-50/85 dark:bg-red-950/35 border-red-200/80 dark:border-red-800/50'}">
-                <div class="text-[11px] font-extrabold ${profitPositive ? 'text-emerald-700 dark:text-emerald-400' : 'text-red-700 dark:text-red-400'}">세후 순수익</div>
-                <div data-role="net-profit" class="text-base sm:text-lg font-black tabular-nums mt-0.5 ${profitPositive ? 'text-emerald-800 dark:text-emerald-300' : 'text-red-700 dark:text-red-300'}">${fmt(c.netProfit)}</div>
-                <div data-role="net-profit-kr" class="text-[11px] font-semibold ${profitPositive ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-500'}">${krUnit(c.netProfit)}</div>
-              </div>
-              <div class="rounded-2xl p-3.5 bg-blue-50/60 dark:bg-blue-950/30 border border-blue-200/70 dark:border-blue-800/40">
-                <div class="text-[11px] font-extrabold text-[#3182f6] dark:text-blue-400">ROI (실투자 대비)</div>
-                <div data-role="roi" class="text-base sm:text-lg font-black tabular-nums mt-0.5 text-[#3182f6] dark:text-blue-300">${c.roi.toFixed(1)}%</div>
-                <div data-role="equity-kr" class="text-[11px] font-semibold text-gray-500 dark:text-gray-400 truncate">실투자 ${krUnit(c.totalEquity)}</div>
-              </div>
+            <div class="rounded-2xl p-3.5 bg-blue-50/80 dark:bg-blue-950/35 border border-blue-200/70 dark:border-blue-800/40">
+              <div class="text-[11px] font-bold text-blue-600 dark:text-blue-400">수익률 (ROI)</div>
+              <div data-field="roi" class="text-lg font-black tabular-nums mt-0.5 text-blue-700 dark:text-blue-300">${c.roi.toFixed(1)}%</div>
             </div>
           </div>
 
-          <!-- 직접 입력 경비 & 요율 아코디언 -->
-          <div class="px-4 sm:px-5 py-3.5 space-y-2.5 text-xs border-b border-gray-100 dark:border-white/10">
-            <div class="grid grid-cols-2 gap-2.5">
-              <div class="bg-gray-50/80 dark:bg-white/5 rounded-xl px-3 py-2">
-                <label class="block text-[10px] font-bold text-gray-400">미납관리비</label>
-                <input type="text" value="${fmt(o.unpaidFee)}" onchange="updateOptField('${g.id}', '${o.id}', 'unpaidFee', this.value)"
-                  class="w-full font-extrabold tabular-nums bg-transparent focus:outline-none text-gray-900 dark:text-white mt-0.5" />
-              </div>
-              <div class="bg-gray-50/80 dark:bg-white/5 rounded-xl px-3 py-2">
-                <label class="block text-[10px] font-bold text-gray-400">명도비</label>
-                <input type="text" value="${fmt(o.evictionFee)}" onchange="updateOptField('${g.id}', '${o.id}', 'evictionFee', this.value)"
-                  class="w-full font-extrabold tabular-nums bg-transparent focus:outline-none text-gray-900 dark:text-white mt-0.5" />
+          <!-- 개별 적정매도가 & 입찰가 + 슬라이더 -->
+          <div class="space-y-3 bg-gray-50/90 dark:bg-white/5 rounded-2xl p-3.5 border border-gray-200/60 dark:border-white/10">
+            <div class="flex items-center justify-between gap-2">
+              <label class="text-xs font-extrabold text-gray-500 dark:text-gray-400 whitespace-nowrap">적정매도가</label>
+              <div class="relative w-40">
+                <input type="text" inputmode="numeric" value="${formatNumber(c.targetSale)}"
+                  onchange="updateOptionNumber('${g.id}','${o.id}','targetSale',this.value)"
+                  class="w-full text-right pr-6 pl-3 py-1.5 rounded-xl bg-white dark:bg-[#11151e] border border-gray-200 dark:border-white/10 text-sm font-extrabold tabular-nums focus:outline-none focus:ring-2 focus:ring-[#3182f6]" />
+                <span class="absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] font-bold text-gray-400">원</span>
               </div>
             </div>
 
-            <!-- 인테리어 세부 항목 -->
-            <div class="rounded-2xl border border-gray-200/70 dark:border-white/10 overflow-hidden">
-              <button type="button" onclick="toggleOptAccordion('${g.id}', '${o.id}', 'showInterior')"
-                class="w-full px-3.5 py-2.5 bg-gray-50/80 dark:bg-white/5 flex items-center justify-between font-bold text-gray-700 dark:text-gray-200">
-                <span>인테리어 비용 (세부 항목)</span>
-                <span class="flex items-center gap-1.5 font-extrabold tabular-nums text-[#3182f6] dark:text-blue-400">
-                  ${fmt(c.interiorTotal)}원
-                  <i data-lucide="${o.showInterior ? 'chevron-up' : 'chevron-down'}" class="w-3.5 h-3.5"></i>
-                </span>
-              </button>
-              ${o.showInterior ? `
-                <div class="p-3 grid grid-cols-2 gap-2 bg-white dark:bg-[#11151e]">
-                  ${INTERIOR_KEYS.map(item => `
-                    <div class="flex items-center justify-between gap-1 bg-gray-50 dark:bg-white/5 rounded-xl px-2.5 py-1.5">
-                      <span class="text-[11px] text-gray-500 dark:text-gray-400 shrink-0">${item.label}</span>
-                      <input type="text" value="${fmt(o.interior?.[item.key] || 0)}" onchange="updateOptInterior('${g.id}', '${o.id}', '${item.key}', this.value)"
-                        class="w-20 text-right font-bold tabular-nums bg-transparent focus:outline-none text-gray-900 dark:text-white" />
-                    </div>
-                  `).join('')}
-                </div>` : ''}
+            <div class="flex items-center justify-between gap-2">
+              <label class="text-xs font-extrabold text-amber-600 dark:text-amber-400 whitespace-nowrap">입찰가 (<span data-field="bidPctLabel">${c.bidToSalePct.toFixed(1)}%</span>)</label>
+              <div class="relative w-40">
+                <input type="text" inputmode="numeric" data-field="bidPriceInput" value="${formatNumber(c.bidPrice)}"
+                  onchange="updateManualBid('${g.id}','${o.id}',this.value)"
+                  class="w-full text-right pr-6 pl-3 py-1.5 rounded-xl bg-amber-50/90 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700/60 text-sm font-black text-amber-900 dark:text-amber-200 tabular-nums focus:outline-none focus:ring-2 focus:ring-amber-500" />
+                <span class="absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] font-bold text-amber-500">원</span>
+              </div>
             </div>
 
-            <!-- 개별 요율 설정 (취득세, 금융비용, 중개수수료, 대출, 양도세) -->
-            <div class="rounded-2xl border border-gray-200/70 dark:border-white/10 overflow-hidden">
-              <button type="button" onclick="toggleOptAccordion('${g.id}', '${o.id}', 'showRates')"
-                class="w-full px-3.5 py-2.5 bg-gray-50/80 dark:bg-white/5 flex items-center justify-between font-bold text-gray-700 dark:text-gray-200">
-                <span>요율 설정 (취득세 ${o.acqTaxRate}% · 금융 ${o.financeRate}% · 양도 ${o.capGainsTaxRate}%)</span>
-                <i data-lucide="${o.showRates ? 'chevron-up' : 'chevron-down'}" class="w-3.5 h-3.5 text-gray-400 shrink-0"></i>
-              </button>
-              ${o.showRates ? `
-                <div class="p-3 space-y-2.5 bg-white dark:bg-[#11151e]">
-                  <div class="grid grid-cols-2 gap-2">
-                    <div class="bg-gray-50 dark:bg-white/5 rounded-xl px-2.5 py-1.5">
-                      <label class="block text-[10px] text-gray-400">취득세+법무비 (%)</label>
-                      <input type="number" step="0.1" value="${o.acqTaxRate}" onchange="updateOptField('${g.id}', '${o.id}', 'acqTaxRate', this.value, 'float')"
-                        class="w-full font-extrabold tabular-nums bg-transparent focus:outline-none" />
-                    </div>
-                    <div class="bg-gray-50 dark:bg-white/5 rounded-xl px-2.5 py-1.5">
-                      <label class="block text-[10px] text-gray-400">금융비용 (%)</label>
-                      <input type="number" step="0.1" value="${o.financeRate}" onchange="updateOptField('${g.id}', '${o.id}', 'financeRate', this.value, 'float')"
-                        class="w-full font-extrabold tabular-nums bg-transparent focus:outline-none" />
-                    </div>
-                    <div class="bg-gray-50 dark:bg-white/5 rounded-xl px-2.5 py-1.5">
-                      <label class="block text-[10px] text-gray-400">중개수수료 (%)</label>
-                      <input type="number" step="0.1" value="${o.brokerageRate}" onchange="updateOptField('${g.id}', '${o.id}', 'brokerageRate', this.value, 'float')"
-                        class="w-full font-extrabold tabular-nums bg-transparent focus:outline-none" />
-                    </div>
-                    <div class="bg-gray-50 dark:bg-white/5 rounded-xl px-2.5 py-1.5">
-                      <label class="block text-[10px] text-gray-400">대출 비율 (%)</label>
-                      <input type="number" step="1" value="${o.loanRate}" onchange="updateOptField('${g.id}', '${o.id}', 'loanRate', this.value, 'float')"
-                        class="w-full font-extrabold tabular-nums bg-transparent focus:outline-none" />
-                    </div>
+            <input type="range" min="60" max="105" step="0.5" value="${Math.min(105, Math.max(60, c.bidToSalePct)).toFixed(1)}"
+              oninput="handleBidSliderLive('${g.id}','${o.id}',this.value)"
+              onchange="commitBidSlider('${g.id}','${o.id}',this.value)"
+              class="bid-slider no-press w-full ${o.isFinal ? 'final-slider' : ''}" />
+          </div>
+
+          <!-- 주요 경비 입력 (미납관리비 / 명도비) -->
+          <div class="grid grid-cols-2 gap-2.5 text-xs">
+            <div class="bg-gray-50/80 dark:bg-white/5 rounded-2xl p-2.5 border border-gray-200/50 dark:border-white/5">
+              <div class="text-[11px] font-bold text-gray-400 mb-1">미납관리비</div>
+              <input type="text" inputmode="numeric" value="${formatNumber(o.unpaidFee)}"
+                onchange="updateOptionNumber('${g.id}','${o.id}','unpaidFee',this.value)"
+                class="w-full text-right bg-transparent font-extrabold tabular-nums text-gray-900 dark:text-white focus:outline-none" />
+            </div>
+            <div class="bg-gray-50/80 dark:bg-white/5 rounded-2xl p-2.5 border border-gray-200/50 dark:border-white/5">
+              <div class="text-[11px] font-bold text-gray-400 mb-1">명도비</div>
+              <input type="text" inputmode="numeric" value="${formatNumber(o.evictionFee)}"
+                onchange="updateOptionNumber('${g.id}','${o.id}','evictionFee',this.value)"
+                class="w-full text-right bg-transparent font-extrabold tabular-nums text-gray-900 dark:text-white focus:outline-none" />
+            </div>
+          </div>
+
+          <!-- 인테리어 세부 항목 아코디언 -->
+          <div class="rounded-2xl border border-gray-200/70 dark:border-white/10 overflow-hidden">
+            <button type="button" onclick="toggleOptionAccordion('${g.id}','${o.id}','showInterior')"
+              class="w-full px-3.5 py-2.5 flex items-center justify-between text-xs font-extrabold bg-gray-50/70 dark:bg-white/5 hover:bg-gray-100/80 dark:hover:bg-white/10">
+              <span>인테리어 비용</span>
+              <span class="flex items-center gap-1.5 tabular-nums text-[#3182f6] dark:text-blue-400">
+                ${formatNumber(c.interiorTotal)}원
+                <i data-lucide="${o.showInterior ? 'chevron-up' : 'chevron-down'}" class="w-3.5 h-3.5"></i>
+              </span>
+            </button>
+            ${o.showInterior ? `
+              <div class="p-3 grid grid-cols-2 gap-2 bg-white/60 dark:bg-black/20">
+                ${INTERIOR_KEYS.map(k => `
+                  <div class="flex items-center justify-between gap-1 bg-gray-50 dark:bg-white/5 px-2.5 py-1.5 rounded-xl">
+                    <span class="text-[11px] font-bold text-gray-500 dark:text-gray-400">${k.label}</span>
+                    <input type="text" inputmode="numeric" value="${formatNumber(o.interior?.[k.key] || 0)}"
+                      onchange="updateInteriorField('${g.id}','${o.id}','${k.key}',this.value)"
+                      class="w-20 text-right bg-transparent text-xs font-extrabold tabular-nums focus:outline-none" />
+                  </div>`).join('')}
+              </div>` : ''}
+          </div>
+
+          <!-- 개별 요율 설정 아코디언 (취득세, 금융비용, 중개수수료, 대출비율, 양도세율) -->
+          <div class="rounded-2xl border border-gray-200/70 dark:border-white/10 overflow-hidden">
+            <button type="button" onclick="toggleOptionAccordion('${g.id}','${o.id}','showRates')"
+              class="w-full px-3.5 py-2.5 flex items-center justify-between text-xs font-extrabold bg-gray-50/70 dark:bg-white/5 hover:bg-gray-100/80 dark:hover:bg-white/10">
+              <span>요율 설정 (취득 ${o.acqTaxRate}% · 금융 ${o.financeRate}% · 양도 ${o.capGainsTaxRate}%)</span>
+              <i data-lucide="${o.showRates ? 'chevron-up' : 'chevron-down'}" class="w-3.5 h-3.5 text-gray-400"></i>
+            </button>
+            ${o.showRates ? `
+              <div class="p-3.5 space-y-3 bg-white/60 dark:bg-black/20 text-xs">
+                <div class="grid grid-cols-2 gap-2.5">
+                  <label class="flex items-center justify-between bg-gray-50 dark:bg-white/5 px-2.5 py-1.5 rounded-xl">
+                    <span class="text-[11px] font-bold text-gray-500">취득세(%)</span>
+                    <input type="number" step="0.1" value="${o.acqTaxRate}" onchange="updateOptionRate('${g.id}','${o.id}','acqTaxRate',this.value)" class="w-14 text-right bg-transparent font-extrabold tabular-nums focus:outline-none" />
+                  </label>
+                  <label class="flex items-center justify-between bg-gray-50 dark:bg-white/5 px-2.5 py-1.5 rounded-xl">
+                    <span class="text-[11px] font-bold text-gray-500">금융비용(%)</span>
+                    <input type="number" step="0.1" value="${o.financeRate}" onchange="updateOptionRate('${g.id}','${o.id}','financeRate',this.value)" class="w-14 text-right bg-transparent font-extrabold tabular-nums focus:outline-none" />
+                  </label>
+                  <label class="flex items-center justify-between bg-gray-50 dark:bg-white/5 px-2.5 py-1.5 rounded-xl">
+                    <span class="text-[11px] font-bold text-gray-500">중개수수료(%)</span>
+                    <input type="number" step="0.1" value="${o.brokerageRate}" onchange="updateOptionRate('${g.id}','${o.id}','brokerageRate',this.value)" class="w-14 text-right bg-transparent font-extrabold tabular-nums focus:outline-none" />
+                  </label>
+                  <label class="flex items-center justify-between bg-gray-50 dark:bg-white/5 px-2.5 py-1.5 rounded-xl">
+                    <span class="text-[11px] font-bold text-gray-500">대출비율(%)</span>
+                    <input type="number" step="1" value="${o.loanRate}" onchange="updateOptionRate('${g.id}','${o.id}','loanRate',this.value)" class="w-14 text-right bg-transparent font-extrabold tabular-nums focus:outline-none" />
+                  </label>
+                </div>
+                <div>
+                  <div class="flex items-center justify-between mb-1.5">
+                    <span class="text-[11px] font-bold text-gray-500">양도세율 (%)</span>
+                    <input type="number" step="1" value="${o.capGainsTaxRate}" onchange="updateOptionRate('${g.id}','${o.id}','capGainsTaxRate',this.value)" class="w-14 text-right bg-gray-50 dark:bg-white/5 px-2 py-0.5 rounded-lg font-extrabold tabular-nums focus:outline-none" />
                   </div>
-                  <div>
-                    <div class="flex items-center justify-between mb-1.5">
-                      <span class="text-[10px] font-bold text-gray-400">양도세율 (%)</span>
-                      <input type="number" step="1" value="${o.capGainsTaxRate}" onchange="updateOptField('${g.id}', '${o.id}', 'capGainsTaxRate', this.value, 'float')"
-                        class="w-14 text-right font-extrabold tabular-nums bg-gray-100 dark:bg-white/10 rounded-lg px-2 py-0.5 focus:outline-none" />
-                    </div>
-                    <div class="flex flex-wrap gap-1">${capPresetsHtml}</div>
+                  <div class="flex flex-wrap gap-1">
+                    ${CAP_GAINS_PRESETS.map(r => `
+                      <button type="button" onclick="updateOptionRate('${g.id}','${o.id}','capGainsTaxRate',${r})"
+                        class="px-2 py-1 rounded-lg text-[10px] font-extrabold ${Number(o.capGainsTaxRate) === r ? 'bg-[#3182f6] text-white' : 'bg-gray-100 dark:bg-white/10 text-gray-600 dark:text-gray-300'}">${r}%</button>
+                    `).join('')}
                   </div>
-                </div>` : ''}
-            </div>
+                </div>
+              </div>` : ''}
           </div>
 
-          <!-- 경비 내역 -->
-          <div class="px-4 sm:px-5 py-3.5 text-xs space-y-1.5 flex-1 text-gray-600 dark:text-gray-300">
-            <div class="flex justify-between"><span>취득세+법무비 (${o.acqTaxRate}%)</span><span data-role="acq-tax" class="font-bold tabular-nums">${fmt(c.acqTax)}</span></div>
-            <div class="flex justify-between"><span>금융비용 (${o.financeRate}%)</span><span data-role="finance-fee" class="font-bold tabular-nums">${fmt(c.financeFee)}</span></div>
-            <div class="flex justify-between"><span>중개수수료 (${o.brokerageRate}%)</span><span class="font-bold tabular-nums">${fmt(c.brokerageFee)}</span></div>
-            <div class="pt-2 mt-2 border-t border-gray-200/70 dark:border-white/10 flex justify-between font-extrabold text-gray-900 dark:text-white">
-              <span>총 필요경비</span><span data-role="total-expense" class="text-rose-600 dark:text-rose-400 tabular-nums">${fmt(c.totalExpense)}</span>
+          <!-- 자동 산출 경비 & 자금 요약 -->
+          <div class="space-y-1.5 pt-2 border-t border-gray-200/70 dark:border-white/10 text-xs">
+            <div class="flex justify-between text-gray-500 dark:text-gray-400">
+              <span>취득세(${o.acqTaxRate}%) / 금융(${o.financeRate}%) / 중개(${o.brokerageRate}%)</span>
+              <span data-field="autoCosts" class="font-bold tabular-nums text-gray-700 dark:text-gray-200">${formatMan(c.acqTax)} · ${formatMan(c.financeCost)} · ${formatMan(c.brokerage)}</span>
             </div>
-            <div class="flex justify-between"><span>세전 매매차익</span><span data-role="pre-tax" class="font-extrabold tabular-nums">${fmt(c.preTaxProfit)}</span></div>
-            <div class="flex justify-between"><span>양도세 (${o.capGainsTaxRate}%)</span><span data-role="cap-tax" class="font-bold tabular-nums">${fmt(c.capGainsTax)}</span></div>
-          </div>
-
-          <!-- 하단 대출/실투자금 -->
-          <div class="px-4 sm:px-5 py-3.5 bg-gradient-to-r from-[#111827] to-[#1e293b] dark:from-[#0b0e14] dark:to-[#131926] text-white text-xs space-y-1 tabular-nums">
-            <div class="flex justify-between text-gray-300"><span>대출 (${o.loanRate}%)</span><span data-role="loan-amt" class="font-semibold">${fmt(c.loanAmount)}원</span></div>
-            <div class="flex justify-between text-gray-300"><span>차액 (입찰가 - 대출)</span><span data-role="pure-gap" class="font-semibold">${fmt(c.pureGap)}원</span></div>
-            <div class="flex justify-between pt-1.5 border-t border-white/15 font-extrabold text-cyan-300 text-sm"><span>실투자금 (차액 + 경비)</span><span data-role="total-equity">${fmt(c.totalEquity)}원</span></div>
+            <div class="flex justify-between text-gray-500 dark:text-gray-400">
+              <span>총 필요경비 / 양도세(${o.capGainsTaxRate}%)</span>
+              <span data-field="expAndTax" class="font-bold tabular-nums text-red-500 dark:text-red-400">${formatNumber(c.totalExpense)} / ${formatNumber(c.capGainsTax)}</span>
+            </div>
+            <div class="flex justify-between text-gray-500 dark:text-gray-400">
+              <span>대출(${o.loanRate}%) / 차액</span>
+              <span data-field="loanAndGap" class="font-bold tabular-nums text-gray-700 dark:text-gray-200">${formatMan(c.loanAmount)} / ${formatMan(c.equityGap)}</span>
+            </div>
+            <div class="flex justify-between pt-1.5 border-t border-dashed border-gray-200 dark:border-white/10 font-extrabold text-gray-900 dark:text-white">
+              <span>총 실투자금 (차액+경비)</span>
+              <span data-field="totalCashNeeded" class="tabular-nums text-[#3182f6] dark:text-blue-400">${formatNumber(c.totalCashNeeded)}원</span>
+            </div>
           </div>
         </article>`;
     }
 
+    function renderOptionTableHTML(g, opts) {
+      return `
+        <div class="overflow-x-auto rounded-2xl border border-gray-200/70 dark:border-white/10">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="bg-gray-50/90 dark:bg-white/5 border-b border-gray-200/70 dark:border-white/10 text-gray-500 dark:text-gray-400 font-extrabold">
+                <th class="py-3 px-3.5">옵션</th>
+                <th class="py-3 px-3.5 text-right">적정매도가</th>
+                <th class="py-3 px-3.5 text-right">입찰가 (매도대비)</th>
+                <th class="py-3 px-3.5 text-right">인테리어</th>
+                <th class="py-3 px-3.5 text-right">총 경비</th>
+                <th class="py-3 px-3.5 text-right">양도세</th>
+                <th class="py-3 px-3.5 text-right">세후 순수익</th>
+                <th class="py-3 px-3.5 text-right">실투자금</th>
+                <th class="py-3 px-3.5 text-right">ROI</th>
+                <th class="py-3 px-3.5 text-center">확정</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-gray-100 dark:divide-white/5 tabular-nums">
+              ${opts.map(o => {
+                const c = computeOption(g, o);
+                return `
+                  <tr class="${o.isFinal ? 'bg-amber-50/70 dark:bg-amber-950/30 font-bold' : 'hover:bg-gray-50/70 dark:hover:bg-white/5'}">
+                    <td class="py-3 px-3.5 font-extrabold">${escapeHTML(o.name)}</td>
+                    <td class="py-3 px-3.5 text-right">${formatNumber(c.targetSale)}</td>
+                    <td class="py-3 px-3.5 text-right font-extrabold text-amber-600 dark:text-amber-400">${formatNumber(c.bidPrice)} <span class="text-[10px] opacity-75">(${c.bidToSalePct.toFixed(1)}%)</span></td>
+                    <td class="py-3 px-3.5 text-right">${formatNumber(c.interiorTotal)}</td>
+                    <td class="py-3 px-3.5 text-right">${formatNumber(c.totalExpense)}</td>
+                    <td class="py-3 px-3.5 text-right">${formatNumber(c.capGainsTax)}</td>
+                    <td class="py-3 px-3.5 text-right font-extrabold ${c.netProfit >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-500'}">${formatNumber(c.netProfit)}</td>
+                    <td class="py-3 px-3.5 text-right text-[#3182f6] dark:text-blue-400 font-bold">${formatNumber(c.totalCashNeeded)}</td>
+                    <td class="py-3 px-3.5 text-right font-extrabold">${c.roi.toFixed(1)}%</td>
+                    <td class="py-3 px-3.5 text-center">
+                      <button onclick="toggleFinalOption('${g.id}','${o.id}', event)" class="px-2.5 py-1 rounded-xl text-[11px] font-extrabold ${o.isFinal ? 'bg-amber-500 text-white' : 'bg-gray-100 dark:bg-white/10 text-gray-500'}">${o.isFinal ? '★ 확정' : '선택'}</button>
+                    </td>
+                  </tr>`;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>`;
+    }
+
+    // 슬라이더 드래그 중 실시간 부분 업데이트 (전체 재렌더 및 중복 애니메이션 방지)
+    function handleBidSliderLive(groupId, optId, pctVal) {
+      const tab = getActiveCalcTab();
+      const g = tab?.groups.find(x => x.id === groupId);
+      const o = g?.options.find(x => x.id === optId);
+      if (!g || !o) return;
+      o.bidPct = Number(pctVal);
+      o.manualBid = null;
+      const c = computeOption(g, o);
+
+      const card = document.querySelector(`article[data-opt-id="${optId}"]`);
+      if (!card) return;
+      const setTxt = (sel, txt) => { const el = card.querySelector(sel); if (el) el.textContent = txt; };
+      setTxt('[data-field="bidPctLabel"]', `${c.bidToSalePct.toFixed(1)}%`);
+      const bidInput = card.querySelector('[data-field="bidPriceInput"]');
+      if (bidInput) bidInput.value = formatNumber(c.bidPrice);
+      setTxt('[data-field="netProfit"]', `${formatNumber(c.netProfit)}원`);
+      setTxt('[data-field="roi"]', `${c.roi.toFixed(1)}%`);
+      setTxt('[data-field="autoCosts"]', `${formatMan(c.acqTax)} · ${formatMan(c.financeCost)} · ${formatMan(c.brokerage)}`);
+      setTxt('[data-field="expAndTax"]', `${formatNumber(c.totalExpense)} / ${formatNumber(c.capGainsTax)}`);
+      setTxt('[data-field="loanAndGap"]', `${formatMan(c.loanAmount)} / ${formatMan(c.equityGap)}`);
+      setTxt('[data-field="totalCashNeeded"]', `${formatNumber(c.totalCashNeeded)}원`);
+    }
+
+    function commitBidSlider(groupId, optId, pctVal) {
+      handleBidSliderLive(groupId, optId, pctVal);
+      saveCalcData();
+      renderCalc(false);
+    }
+
+    function selectCalcTab(tabId) {
+      calcState.activeTabId = tabId;
+      selectedCaseFilter = 'ALL';
+      saveCalcData(true);
+      renderCalc(true);
+    }
+
+    async function addCalcTab() {
+      const name = await showCustomDialog({ title: '새 시트 탭 추가', message: '추가할 탭 이름을 입력하세요.', mode: 'prompt', placeholder: '예: 2026-09 입찰예정' });
+      if (!name || !name.trim()) return;
+      const newTab = { id: uid('tab'), name: name.trim(), groups: [] };
+      calcState.tabs.push(newTab);
+      calcState.activeTabId = newTab.id;
+      selectedCaseFilter = 'ALL';
+      saveCalcData();
+      renderCalc(true);
+      showToast(`'${newTab.name}' 탭이 생성되었습니다.`);
+    }
+
+    async function renameActiveCalcTab() {
+      const tab = getActiveCalcTab();
+      if (!tab) return;
+      const name = await showCustomDialog({ title: '탭 이름 변경', message: '새 탭 이름을 입력하세요.', mode: 'prompt', defaultValue: tab.name });
+      if (!name || !name.trim()) return;
+      tab.name = name.trim();
+      saveCalcData();
+      renderCalc(false);
+      showToast('탭 이름이 변경되었습니다.');
+    }
+
+    async function deleteActiveCalcTab() {
+      if (calcState.tabs.length <= 1) {
+        await showCustomDialog({ title: '삭제 불가', message: '최소 1개의 탭은 유지해야 합니다.', mode: 'alert' });
+        return;
+      }
+      const tab = getActiveCalcTab();
+      const ok = await showCustomDialog({ title: '탭 삭제', message: `'${tab.name}' 탭과 모든 물건을 삭제하시겠습니까?`, mode: 'confirm', confirmText: '삭제' });
+      if (!ok) return;
+      calcState.tabs = calcState.tabs.filter(t => t.id !== tab.id);
+      calcState.activeTabId = calcState.tabs[0].id;
+      selectedCaseFilter = 'ALL';
+      saveCalcData();
+      renderCalc(true);
+      showToast('탭이 삭제되었습니다.');
+    }
+
+    function setCaseFilter(caseId) {
+      selectedCaseFilter = caseId;
+      renderCalc(false);
+    }
+
+    function toggleOnlyFinal() {
+      onlyFinal = !onlyFinal;
+      renderCalc(false);
+    }
+
+    function setCalcViewMode(mode) {
+      calcViewMode = mode;
+      renderCalc(false);
+    }
+
+    async function addCaseGroup() {
+      const caseNo = await showCustomDialog({ title: '새 경매 물건 추가', message: '사건번호를 입력하세요.', mode: 'prompt', placeholder: '예: 2026타경1024' });
+      if (caseNo === null) return;
+      const tab = getActiveCalcTab();
+      const newGrp = {
+        id: uid('grp'),
+        caseNo: caseNo.trim() || '신규 사건',
+        address: '',
+        memo: '',
+        targetSale: 300000000,
+        options: [
+          makeOption({ name: '보수적 (87%)', targetSale: 300000000, bidPct: 87 }),
+          makeOption({ name: '기준안 (90%)', targetSale: 300000000, bidPct: 90 })
+        ]
+      };
+      tab.groups.unshift(newGrp);
+      selectedCaseFilter = 'ALL';
+      saveCalcData();
+      renderCalc(true);
+      showToast('새 물건이 추가되었습니다.');
+    }
+
+    async function deleteCaseGroup(groupId) {
+      const ok = await showCustomDialog({ title: '물건 삭제', message: '이 사건번호와 모든 입찰가 옵션을 삭제하시겠습니까?', mode: 'confirm', confirmText: '삭제' });
+      if (!ok) return;
+      const tab = getActiveCalcTab();
+      tab.groups = tab.groups.filter(g => g.id !== groupId);
+      if (selectedCaseFilter === groupId) selectedCaseFilter = 'ALL';
+      saveCalcData();
+      renderCalc(false);
+      showToast('물건이 삭제되었습니다.');
+    }
+
+    function updateGroupField(groupId, field, value) {
+      const g = getActiveCalcTab()?.groups.find(x => x.id === groupId);
+      if (!g) return;
+      g[field] = value;
+      saveCalcData();
+      if (field === 'caseNo') renderCalc(false);
+    }
+
+    function addOptionToGroup(groupId) {
+      const g = getActiveCalcTab()?.groups.find(x => x.id === groupId);
+      if (!g) return;
+      const last = g.options[g.options.length - 1];
+      const baseSale = last ? last.targetSale : g.targetSale;
+      g.options.push(makeOption({ name: `옵션 ${g.options.length + 1}`, targetSale: baseSale || 300000000, bidPct: 90 }));
+      saveCalcData();
+      renderCalc(false);
+      showToast('새 입찰가 옵션이 추가되었습니다.');
+    }
+
+    function duplicateOption(groupId, optId) {
+      const g = getActiveCalcTab()?.groups.find(x => x.id === groupId);
+      const o = g?.options.find(x => x.id === optId);
+      if (!g || !o) return;
+      const copy = JSON.parse(JSON.stringify(o));
+      copy.id = uid('opt');
+      copy.name = `${o.name} (복사)`;
+      copy.isFinal = false;
+      g.options.push(copy);
+      saveCalcData();
+      renderCalc(false);
+      showToast('옵션이 복제되었습니다.');
+    }
+
+    async function deleteOption(groupId, optId) {
+      const g = getActiveCalcTab()?.groups.find(x => x.id === groupId);
+      if (!g) return;
+      if (g.options.length <= 1) {
+        await showCustomDialog({ title: '삭제 불가', message: '물건당 최소 1개의 옵션은 유지해야 합니다.', mode: 'alert' });
+        return;
+      }
+      g.options = g.options.filter(o => o.id !== optId);
+      saveCalcData();
+      renderCalc(false);
+      showToast('옵션이 삭제되었습니다.');
+    }
+
+    function toggleFinalOption(groupId, optId, evt) {
+      const g = getActiveCalcTab()?.groups.find(x => x.id === groupId);
+      const o = g?.options.find(x => x.id === optId);
+      if (!g || !o) return;
+      const nextState = !o.isFinal;
+      g.options.forEach(x => { x.isFinal = false; });
+      o.isFinal = nextState;
+      saveCalcData();
+      renderCalc(false);
+      if (nextState) {
+        const cx = evt?.clientX || window.innerWidth / 2;
+        const cy = evt?.clientY || window.innerHeight * 0.35;
+        fireConfetti(cx, cy, 48);
+        showToast(`★ '${o.name}' 최종 입찰가로 확정되었습니다!`);
+      } else {
+        showToast('최종 확정이 해제되었습니다.');
+      }
+    }
+
+    function updateOptionField(groupId, optId, field, value) {
+      const o = getActiveCalcTab()?.groups.find(x => x.id === groupId)?.options.find(x => x.id === optId);
+      if (!o) return;
+      o[field] = value;
+      saveCalcData();
+    }
+
+    function updateOptionNumber(groupId, optId, field, rawVal) {
+      const o = getActiveCalcTab()?.groups.find(x => x.id === groupId)?.options.find(x => x.id === optId);
+      if (!o) return;
+      o[field] = Math.max(0, parseNum(rawVal));
+      saveCalcData();
+      renderCalc(false);
+    }
+
+    function updateManualBid(groupId, optId, rawVal) {
+      const g = getActiveCalcTab()?.groups.find(x => x.id === groupId);
+      const o = g?.options.find(x => x.id === optId);
+      if (!g || !o) return;
+      const val = Math.max(0, parseNum(rawVal));
+      o.manualBid = val;
+      const targetSale = Number(o.targetSale) || Number(g.targetSale) || 0;
+      if (targetSale > 0) o.bidPct = Number(((val / targetSale) * 100).toFixed(1));
+      saveCalcData();
+      renderCalc(false);
+    }
+
+    function updateInteriorField(groupId, optId, key, rawVal) {
+      const o = getActiveCalcTab()?.groups.find(x => x.id === groupId)?.options.find(x => x.id === optId);
+      if (!o) return;
+      if (!o.interior) o.interior = {};
+      o.interior[key] = Math.max(0, parseNum(rawVal));
+      saveCalcData();
+      renderCalc(false);
+    }
+
+    function updateOptionRate(groupId, optId, field, rawVal) {
+      const o = getActiveCalcTab()?.groups.find(x => x.id === groupId)?.options.find(x => x.id === optId);
+      if (!o) return;
+      o[field] = Math.max(0, parseNum(rawVal));
+      saveCalcData();
+      renderCalc(false);
+    }
+
+    function toggleOptionAccordion(groupId, optId, flag) {
+      const o = getActiveCalcTab()?.groups.find(x => x.id === groupId)?.options.find(x => x.id === optId);
+      if (!o) return;
+      o[flag] = !o[flag];
+      saveCalcData(true);
+      renderCalc(false);
+    }
+
+    // 입찰가 계산기 -> 경매일지 연동 (일지로 보내기)
+    async function sendGroupToLog(groupId) {
+      const g = getActiveCalcTab()?.groups.find(x => x.id === groupId);
+      if (!g) return;
+      const chosen = g.options.find(o => o.isFinal) || g.options[0];
+      const c = chosen ? computeOption(g, chosen) : { bidPrice: 0 };
+
+      const existing = logState.properties.find(p => g.caseNo && p.caseNo === g.caseNo);
+      if (existing) {
+        existing.bidAmount = c.bidPrice;
+        if (g.address && !existing.name.includes(g.address.slice(0, 6))) {
+          existing.name = `${g.caseNo} ${g.address.split(' ').slice(-2).join(' ')}`.trim();
+        }
+        logState.activePropertyId = existing.id;
+        showToast(`기존 경매일지 물건('${existing.name}')의 입찰가를 업데이트했습니다.`);
+      } else {
+        const newId = uid('prop');
+        const label = g.address ? `${g.caseNo} ${g.address.split(' ').slice(-2).join(' ')}` : (g.caseNo || '신규 입찰 물건');
+        logState.properties.unshift({
+          id: newId,
+          name: label.trim(),
+          caseNo: g.caseNo || '',
+          status: '입찰준비',
+          bidAmount: c.bidPrice
+        });
+        logState.activePropertyId = newId;
+        showToast(`'${label.trim()}' 물건을 경매일지에 등록했습니다!`);
+      }
+      saveLogData();
+      fireConfetti(window.innerWidth / 2, window.innerHeight * 0.3, 40);
+      switchAppMode('log');
+    }
+
     // =========================================================================
-    // 7. 통합 GitHub Gist 클라우드 동기화 & 백업
+    // 4. 통합 GitHub Gist 클라우드 동기화 & 백업
     // =========================================================================
     function getGistConfig() {
       try { return JSON.parse(localStorage.getItem(GIST_CONFIG_KEY)) || {}; }
@@ -2786,12 +2823,11 @@
       updateSyncUI();
     }
 
-    let autoPushTimer = null;
     function triggerAutoPushIfEnabled() {
       const cfg = getGistConfig();
       if (cfg.token && cfg.gistId && cfg.autoSync) {
-        clearTimeout(autoPushTimer);
-        autoPushTimer = setTimeout(() => pushToGist(true), 900);
+        clearTimeout(window._autoPushTimer);
+        window._autoPushTimer = setTimeout(() => pushToGist(true), 1200);
       }
     }
 
@@ -2804,7 +2840,6 @@
       const modal = document.getElementById('syncModal');
       modal.classList.remove('hidden');
       modal.classList.add('flex');
-      lucide.createIcons();
     }
 
     function closeSyncModal() {
@@ -2827,7 +2862,7 @@
       const lastSync = document.getElementById('lastSyncText');
 
       if (cfg.token && cfg.gistId) {
-        dot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.7)]';
+        dot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.6)]';
         label.textContent = 'Gist 동기화됨';
         badge.textContent = '연결됨';
         badge.className = 'text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-400';
@@ -2846,7 +2881,7 @@
       const autoSync = document.getElementById('autoSyncCheck').checked;
 
       if (!token) {
-        await customDialog({ title: '토큰 필요', message: 'GitHub Personal Access Token을 입력해 주세요.', mode: 'alert' });
+        await showCustomDialog({ title: '토큰 필요', message: 'GitHub Personal Access Token을 입력해 주세요.', mode: 'alert' });
         return;
       }
 
@@ -2856,20 +2891,22 @@
           const res = await fetch(`https://api.github.com/gists/${gistId}`, {
             headers: { Authorization: `token ${token}` }
           });
-          if (!res.ok) throw new Error('Gist를 찾을 수 없거나 토큰 권한이 부족합니다.');
+          if (!res.ok) throw new Error('Gist를 찾을 수 없거나 토큰 권한(gist)이 부족합니다.');
           const data = await res.json();
-          const hasLog = data.files && data.files[GIST_LOG_FILE];
-          const hasCalc = data.files && data.files[GIST_CALC_FILE];
+          const hasLog = Boolean(data.files?.[GIST_LOG_FILE]);
+          const hasCalc = Boolean(data.files?.[GIST_CALC_FILE]);
 
           if (hasLog || hasCalc) {
-            const pullConfirm = await customDialog({
-              title: '기존 클라우드 데이터 발견',
-              message: '클라우드에 저장된 데이터가 있습니다.\n[확인] 클라우드 데이터로 불러오기\n[취소] 현재 기기 데이터로 클라우드 덮어쓰기',
-              mode: 'confirm'
+            const pullConfirm = await showCustomDialog({
+              title: '클라우드 데이터 발견',
+              message: '기존 클라우드 데이터가 발견되었습니다.\n클라우드 데이터로 불러오시겠습니까?\n(취소를 누르면 현재 기기 데이터를 클라우드에 덮어씁니다)',
+              mode: 'confirm',
+              confirmText: '클라우드 불러오기',
+              cancelText: '현재 기기 업로드'
             });
             if (pullConfirm) {
-              if (hasLog) { logState = JSON.parse(data.files[GIST_LOG_FILE].content); saveLogData(true); }
-              if (hasCalc) { calcState = JSON.parse(data.files[GIST_CALC_FILE].content); saveCalcData(true); }
+              if (hasLog) { logState = migrateLogState(JSON.parse(data.files[GIST_LOG_FILE].content)); saveLogData(true); }
+              if (hasCalc) { calcState = migrateCalcState(JSON.parse(data.files[GIST_CALC_FILE].content)); saveCalcData(true); }
             } else {
               saveGistConfig({ token, gistId, autoSync });
               await pushToGist();
@@ -2881,7 +2918,7 @@
             method: 'POST',
             headers: { Authorization: `token ${token}`, 'Content-Type': 'application/json' },
             body: JSON.stringify({
-              description: '부동산 경매 통합 워크스페이스 데이터 (Auction Suite Sync)',
+              description: 'Auction Suite (경매일지 + 입찰가 계산기 통합 데이터)',
               public: false,
               files: {
                 [GIST_LOG_FILE]: { content: JSON.stringify(logState, null, 2) },
@@ -2895,20 +2932,21 @@
           document.getElementById('ghGistIdInput').value = gistId;
         }
 
-        saveGistConfig({ token, gistId, autoSync, lastSync: new Date().toLocaleString('ko-KR') });
+        const nowStr = new Date().toLocaleString('ko-KR');
+        saveGistConfig({ token, gistId, autoSync, lastSync: nowStr });
         renderLogAll();
-        renderCalc(true);
-        triggerConfetti();
+        renderCalc(false);
         showToast('GitHub Gist 통합 동기화 완료!');
+        fireConfetti(window.innerWidth / 2, window.innerHeight * 0.3, 36);
       } catch (err) {
-        await customDialog({ title: '연결 오류', message: err.message, mode: 'alert' });
+        await showCustomDialog({ title: '연결 오류', message: err.message, mode: 'alert' });
       }
     }
 
     async function pushToGist(silent = false) {
       const cfg = getGistConfig();
       if (!cfg.token || !cfg.gistId) {
-        if (!silent) await customDialog({ title: '연결 필요', message: '먼저 토큰을 입력하고 동기화 연결을 진행해 주세요.', mode: 'alert' });
+        if (!silent) await showCustomDialog({ title: '연결 필요', message: '먼저 토큰을 입력하고 동기화 연결을 진행해 주세요.', mode: 'alert' });
         return;
       }
       try {
@@ -2926,18 +2964,18 @@
         cfg.lastSync = new Date().toLocaleString('ko-KR');
         saveGistConfig(cfg);
         if (!silent) {
-          triggerConfetti();
-          showToast('경매일지 + 입찰가 계산기를 클라우드에 저장했습니다.');
+          showToast('경매일지 + 입찰가 계산기 데이터를 클라우드에 저장했습니다.');
+          fireConfetti(window.innerWidth / 2, window.innerHeight * 0.3, 28);
         }
       } catch (err) {
-        if (!silent) await customDialog({ title: '저장 오류', message: err.message, mode: 'alert' });
+        if (!silent) await showCustomDialog({ title: '저장 오류', message: err.message, mode: 'alert' });
       }
     }
 
     async function pullFromGist() {
       const cfg = getGistConfig();
       if (!cfg.token || !cfg.gistId) {
-        await customDialog({ title: '연결 필요', message: '먼저 토큰과 Gist ID를 연결해 주세요.', mode: 'alert' });
+        await showCustomDialog({ title: '연결 필요', message: '먼저 토큰과 Gist ID를 연결해 주세요.', mode: 'alert' });
         return;
       }
       try {
@@ -2947,11 +2985,11 @@
         if (!res.ok) throw new Error('클라우드 데이터 불러오기 실패');
         const data = await res.json();
         if (data.files?.[GIST_LOG_FILE]) {
-          logState = JSON.parse(data.files[GIST_LOG_FILE].content);
+          logState = migrateLogState(JSON.parse(data.files[GIST_LOG_FILE].content));
           saveLogData(true);
         }
         if (data.files?.[GIST_CALC_FILE]) {
-          calcState = JSON.parse(data.files[GIST_CALC_FILE].content);
+          calcState = migrateCalcState(JSON.parse(data.files[GIST_CALC_FILE].content));
           saveCalcData(true);
         }
         selectedDateFilter = null;
@@ -2962,27 +3000,32 @@
         renderCalc(true);
         showToast('클라우드에서 최신 데이터를 불러왔습니다.');
       } catch (err) {
-        await customDialog({ title: '불러오기 오류', message: err.message, mode: 'alert' });
+        await showCustomDialog({ title: '불러오기 오류', message: err.message, mode: 'alert' });
       }
     }
 
     async function disconnectGist() {
-      const ok = await customDialog({ title: '연결 해제', message: '클라우드 동기화 연결을 해제하시겠습니까?\n(로컬 기기 데이터는 유지됩니다)', mode: 'confirm' });
+      const ok = await showCustomDialog({ title: '연결 해제', message: '클라우드 동기화 연결을 해제하시겠습니까? (로컬 기기 데이터는 유지됩니다)', mode: 'confirm', confirmText: '해제' });
       if (!ok) return;
       localStorage.removeItem(GIST_CONFIG_KEY);
       document.getElementById('ghTokenInput').value = '';
       document.getElementById('ghGistIdInput').value = '';
       updateSyncUI();
-      showToast('연결이 해제되었습니다.');
+      showToast('동기화 연결이 해제되었습니다.');
     }
 
     function copyGistId() {
       const input = document.getElementById('ghGistIdInput');
       const val = input.value.trim();
       if (!val) { showToast('복사할 Gist ID가 없습니다.'); return; }
-      input.select();
-      document.execCommand('copy');
-      showToast('Gist ID가 복사되었습니다.');
+      try {
+        input.select();
+        document.execCommand('copy');
+        showToast('Gist ID가 복사되었습니다.');
+      } catch {
+        navigator.clipboard?.writeText(val);
+        showToast('Gist ID가 복사되었습니다.');
+      }
     }
 
     function exportCSV() {
@@ -2990,14 +3033,7 @@
       const records = prop ? getPropertyRecords(prop.id) : [];
       records.sort((a, b) => a.date.localeCompare(b.date));
       const rows = [['날짜', '구분', '내용', '금액', '비고']];
-      records.forEach(r => {
-        rows.push([
-          r.date, r.category || '',
-          `"${(r.title || '').replace(/"/g, '""')}"`,
-          r.amount || '',
-          `"${(r.note || '').replace(/"/g, '""')}"`
-        ]);
-      });
+      records.forEach(r => rows.push([r.date, r.category || '', `"${(r.title || '').replace(/"/g, '""')}"`, r.amount || '', `"${(r.note || '').replace(/"/g, '""')}"`]));
       const csvContent = '\uFEFF' + rows.map(e => e.join(',')).join('\n');
       const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
       const url = URL.createObjectURL(blob);
@@ -3010,7 +3046,7 @@
     }
 
     function exportAllJSON() {
-      const payload = { version: 2, exportedAt: new Date().toISOString(), logState, calcState };
+      const payload = { schemaVersion: SCHEMA_VERSION, logState, calcState };
       const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
@@ -3029,39 +3065,40 @@
         try {
           const parsed = JSON.parse(evt.target.result);
           if (parsed.logState && parsed.calcState) {
-            logState = parsed.logState;
-            calcState = parsed.calcState;
+            logState = migrateLogState(parsed.logState);
+            calcState = migrateCalcState(parsed.calcState);
           } else if (parsed.properties && parsed.records) {
-            logState = parsed;
+            logState = migrateLogState(parsed);
           } else if (parsed.tabs) {
-            calcState = parsed;
+            calcState = migrateCalcState(parsed);
           } else {
             throw new Error('올바른 백업 파일 형식이 아닙니다.');
           }
           selectedDateFilter = null;
           selectedCaseFilter = 'ALL';
           saveLogData(true);
-          saveCalcData();
+          saveCalcData(true);
           renderLogAll();
           renderCalc(true);
           closeSyncModal();
           showToast('백업 데이터를 성공적으로 복원했습니다.');
         } catch (err) {
-          await customDialog({ title: '복원 오류', message: err.message, mode: 'alert' });
+          await showCustomDialog({ title: '복원 오류', message: err.message, mode: 'alert' });
         }
       };
       reader.readAsText(file);
+      e.target.value = '';
     }
 
     async function resetAllToSample() {
-      const ok = await customDialog({ title: '샘플 초기화', message: '경매일지와 입찰가 계산기 데이터를 모두 초기 샘플 상태로 되돌리시겠습니까?', mode: 'confirm' });
+      const ok = await showCustomDialog({ title: '샘플 초기화', message: '경매일지와 입찰가 계산기 데이터를 모두 초기 샘플 상태로 되돌리시겠습니까?', mode: 'confirm', confirmText: '초기화' });
       if (!ok) return;
-      logState = JSON.parse(JSON.stringify(SAMPLE_LOG_DATA));
-      calcState = createInitialCalcState();
+      logState = migrateLogState(null);
+      calcState = migrateCalcState(null);
       selectedDateFilter = null;
       selectedCaseFilter = 'ALL';
       saveLogData(true);
-      saveCalcData();
+      saveCalcData(true);
       renderLogAll();
       renderCalc(true);
       closeSyncModal();
@@ -3079,15 +3116,16 @@
         if (!document.getElementById('recordModal').classList.contains('hidden')) closeRecordModal();
         else if (!document.getElementById('propertyModal').classList.contains('hidden')) closePropertyModal();
         else if (!document.getElementById('syncModal').classList.contains('hidden')) closeSyncModal();
-        else if (selectedDateFilter) clearDateFilter();
+        else if (currentAppMode === 'log' && selectedDateFilter) clearDateFilter();
       }
     });
 
-    // 초기화 부트
+    // 앱 부트스트랩
     window.onload = function () {
       initTheme();
-      updateSyncUI();
       switchAppMode(currentAppMode);
+      updateSyncUI();
+      refreshIcons();
     };
   </script>
 </body>
