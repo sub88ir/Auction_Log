@@ -3015,6 +3015,963 @@
         showToast('물건 정보가 수정되었습니다.');
       } else {
         const newId = uid('prop');
+        logState.properties.unshift({ id: newId, name, caseNo, status, bidAmount });
+        logState.activePropertyId = newId;
+        selectedDateFilter = null;
+        showToast('새 물건이 등록되었습니다.');
+      }
+
+      saveLogData();
+      closePropertyModal();
+      renderLogAll();
+    }
+
+    async function deleteCurrentProperty() {
+      if (logState.properties.length <= 1) {
+        await showCustomDialog({ title: '삭제 불가', message: '최소 1개의 물건은 유지해야 합니다.', mode: 'alert' });
+        return;
+      }
+      const prop = getCurrentProperty();
+      if (!prop) return;
+      const ok = await showCustomDialog({
+        title: '물건 삭제',
+        message: `'${prop.name}' 물건과 모든 하위 기록을 삭제하시겠습니까?`,
+        mode: 'confirm',
+        confirmText: '삭제'
+      });
+      if (!ok) return;
+
+      logState.properties = logState.properties.filter(p => p.id !== prop.id);
+      logState.records = logState.records.filter(r => r.propertyId !== prop.id);
+      logState.specialExpenses = (logState.specialExpenses || []).filter(se => se.propertyId !== prop.id);
+      logState.activePropertyId = logState.properties[0].id;
+      selectedDateFilter = null;
+      saveLogData();
+      closePropertyModal();
+      renderLogAll();
+      showToast('물건이 삭제되었습니다.');
+    }
+
+    // =========================================================================
+    // 3. PART 2: 입찰가 시나리오 계산기 (BID CALCULATOR ENGINE)
+    // =========================================================================
+    const DEFAULT_RATES = {
+      acqTax: 2.0,
+      finance: 2.0,
+      brokerage: 0.4,
+      transferTax: 6.0,
+      loanRatio: 70.0
+    };
+
+    const TAX_PRESETS = [6, 15, 24, 35, 38, 40, 42, 45];
+
+    const INTERIOR_ITEMS = [
+      { key: 'bath', label: '화장실' },
+      { key: 'wallpaper', label: '도배' },
+      { key: 'paint', label: '도색' },
+      { key: 'electric', label: '전기' },
+      { key: 'kitchen', label: '부엌' },
+      { key: 'entrance', label: '신발장/중문' },
+      { key: 'etc', label: '기타' }
+    ];
+
+    let calcViewMode = localStorage.getItem('auction_calc_view') || 'cards';
+    let onlyFinalMode = false;
+    let selectedCaseFilter = 'ALL';
+    const openOptionPanels = {}; // { [optId]: { interior: bool, rates: bool } }
+
+    function makeOption(overrides = {}) {
+      return {
+        id: overrides.id || uid('opt'),
+        label: overrides.label || '기준안',
+        isFinal: Boolean(overrides.isFinal),
+        targetSale: overrides.targetSale !== undefined && overrides.targetSale !== null && overrides.targetSale !== ''
+          ? Number(overrides.targetSale)
+          : null,
+        bidPrice: Number(overrides.bidPrice) || 0,
+        unpaidFee: overrides.unpaidFee !== undefined ? Number(overrides.unpaidFee) : 1000000,
+        evictionFee: overrides.evictionFee !== undefined ? Number(overrides.evictionFee) : 0,
+        interior: {
+          bath: 0,
+          wallpaper: 0,
+          paint: 0,
+          electric: 0,
+          kitchen: 0,
+          entrance: 0,
+          etc: 5000000,
+          ...(overrides.interior || {})
+        },
+        rates: {
+          ...DEFAULT_RATES,
+          ...(overrides.rates || {})
+        }
+      };
+    }
+
+    function createInitialCalcState() {
+      const tabId = uid('tab');
+      return {
+        schemaVersion: SCHEMA_VERSION,
+        activeTabId: tabId,
+        defaultRates: { ...DEFAULT_RATES },
+        tabs: [
+          {
+            id: tabId,
+            name: '테스트-0821',
+            groups: [
+              {
+                id: uid('grp'),
+                caseNo: '2026타경52',
+                address: '대전광역시 중구 용두동 39 미르마을아파트 104동 12층',
+                memo: '거래량 무난, 남향 로열층',
+                appraisal: 412000000,
+                minPrice: 288400000,
+                targetSale: 375000000,
+                actualSale: 345000000,
+                options: [
+                  makeOption({ label: '보수적 (88%)', targetSale: 375000000, bidPrice: 330000000 }),
+                  makeOption({ label: '기준안 (90%)', targetSale: 375000000, bidPrice: 337500000, isFinal: true }),
+                  makeOption({ label: '올수리 매도', targetSale: 395000000, bidPrice: 342000000, interior: { bath: 4000000, wallpaper: 2500000, kitchen: 4500000, etc: 4000000 } })
+                ]
+              },
+              {
+                id: uid('grp'),
+                caseNo: '2026타경600283',
+                address: '대전광역시 유성구 계산동 749 학하리슈빌학의뜰아파트 105동',
+                memo: '학군 선호 단지, 급매 소진 중',
+                appraisal: 392000000,
+                minPrice: 274400000,
+                targetSale: 385000000,
+                actualSale: 356000000,
+                options: [
+                  makeOption({ label: '기준안 (90%)', targetSale: 385000000, bidPrice: 346500000 }),
+                  makeOption({ label: '공격적 (92%)', targetSale: 385000000, bidPrice: 354200000 })
+                ]
+              }
+            ]
+          }
+        ]
+      };
+    }
+
+    function normalizeCalcOption(o, fallbackTargetSale = 0) {
+      const base = makeOption(o || {});
+      const merged = {
+        ...(o || {}),
+        ...base,
+        interior: { ...base.interior, ...(o?.interior || {}) },
+        rates: { ...DEFAULT_RATES, ...(o?.rates || {}) }
+      };
+      if ((merged.targetSale === null || merged.targetSale === undefined) && fallbackTargetSale > 0) {
+        merged.targetSale = null;
+      }
+      return merged;
+    }
+
+    function migrateCalcState(raw) {
+      if (!raw || typeof raw !== 'object' || !Array.isArray(raw.tabs) || raw.tabs.length === 0) {
+        return createInitialCalcState();
+      }
+      const tabs = raw.tabs.map((t, tIdx) => {
+        let groups = [];
+        if (Array.isArray(t?.groups)) {
+          groups = t.groups.map(g => {
+            const opts = Array.isArray(g?.options) && g.options.length > 0
+              ? g.options.map(o => normalizeCalcOption(o, Number(g?.targetSale) || 0))
+              : [makeOption({ label: '기준안', targetSale: Number(g?.targetSale) || 0, bidPrice: Number(g?.bidPrice) || 0 })];
+            return {
+              ...g,
+              id: g?.id || uid('grp'),
+              caseNo: g?.caseNo || '사건번호 미입력',
+              address: g?.address ?? '',
+              memo: g?.memo ?? '',
+              appraisal: Number(g?.appraisal) || 0,
+              minPrice: Number(g?.minPrice) || 0,
+              targetSale: Number(g?.targetSale) || 0,
+              actualSale: Number(g?.actualSale) || 0,
+              options: opts
+            };
+          });
+        } else if (Array.isArray(t?.items)) {
+          // 구버전 단일 목록(items) 자동 그룹핑 마이그레이션
+          const byCase = new Map();
+          t.items.forEach((it, idx) => {
+            const key = (it?.caseNo || `물건 ${idx + 1}`).trim();
+            if (!byCase.has(key)) {
+              byCase.set(key, {
+                id: uid('grp'),
+                caseNo: key,
+                address: it?.address ?? '',
+                memo: it?.memo ?? '',
+                appraisal: Number(it?.appraisal) || 0,
+                minPrice: Number(it?.minPrice) || 0,
+                targetSale: Number(it?.targetSale) || 0,
+                actualSale: Number(it?.actualSale) || 0,
+                options: []
+              });
+            }
+            byCase.get(key).options.push(normalizeCalcOption({
+              ...it,
+              label: it?.label || `옵션 ${byCase.get(key).options.length + 1}`,
+              targetSale: it?.targetSale ?? null
+            }, Number(it?.targetSale) || 0));
+          });
+          groups = Array.from(byCase.values());
+        }
+        return {
+          ...t,
+          id: t?.id || uid('tab'),
+          name: t?.name || `시트 ${tIdx + 1}`,
+          groups
+        };
+      });
+      const validIds = new Set(tabs.map(t => t.id));
+      return {
+        ...raw,
+        schemaVersion: SCHEMA_VERSION,
+        defaultRates: { ...DEFAULT_RATES, ...(raw.defaultRates || {}) },
+        activeTabId: validIds.has(raw.activeTabId) ? raw.activeTabId : tabs[0].id,
+        tabs
+      };
+    }
+
+    function loadCalcData() {
+      try {
+        const raw = localStorage.getItem(CALC_STORAGE_KEY);
+        if (raw) return migrateCalcState(JSON.parse(raw));
+      } catch (e) { console.error(e); }
+      return createInitialCalcState();
+    }
+
+    let calcState = loadCalcData();
+
+    function saveCalcData(skipAutoSync = false) {
+      calcState.schemaVersion = SCHEMA_VERSION;
+      localStorage.setItem(CALC_STORAGE_KEY, JSON.stringify(calcState));
+      if (!skipAutoSync) triggerAutoPushIfEnabled();
+    }
+
+    function getActiveCalcTab() {
+      return calcState.tabs.find(t => t.id === calcState.activeTabId) || calcState.tabs[0];
+    }
+
+    function computeOption(group, opt) {
+      const r = { ...DEFAULT_RATES, ...(opt.rates || {}) };
+      const hasCustomSale = opt.targetSale !== null && opt.targetSale !== undefined && opt.targetSale !== '';
+      const targetSale = hasCustomSale ? Math.max(0, Number(opt.targetSale) || 0) : Math.max(0, Number(group.targetSale) || 0);
+      const bidPrice = Math.max(0, Number(opt.bidPrice) || 0);
+      const unpaidFee = Math.max(0, Number(opt.unpaidFee) || 0);
+      const evictionFee = Math.max(0, Number(opt.evictionFee) || 0);
+
+      const interiorObj = opt.interior || {};
+      const interiorTotal = INTERIOR_ITEMS.reduce((sum, item) => sum + Math.max(0, Number(interiorObj[item.key]) || 0), 0);
+
+      const acqTaxFee = Math.round(bidPrice * (Number(r.acqTax) / 100));
+      const financeFee = Math.round(bidPrice * (Number(r.finance) / 100));
+      const brokerageFee = Math.round(targetSale * (Number(r.brokerage) / 100));
+      const totalExpense = acqTaxFee + unpaidFee + evictionFee + interiorTotal + financeFee + brokerageFee;
+
+      const grossProfit = targetSale - bidPrice - totalExpense;
+      const transferTax = grossProfit > 0 ? Math.round(grossProfit * (Number(r.transferTax) / 100)) : 0;
+      const netProfit = grossProfit - transferTax;
+
+      const loanAmount = Math.round(bidPrice * (Number(r.loanRatio) / 100));
+      const cashDiff = Math.max(0, bidPrice - loanAmount);
+      const actualInvest = cashDiff + totalExpense;
+      const roi = actualInvest > 0 ? (netProfit / actualInvest) * 100 : 0;
+      const bidToSalePct = targetSale > 0 ? (bidPrice / targetSale) * 100 : 0;
+
+      return {
+        r,
+        hasCustomSale,
+        targetSale,
+        bidPrice,
+        unpaidFee,
+        evictionFee,
+        interiorTotal,
+        acqTaxFee,
+        financeFee,
+        brokerageFee,
+        totalExpense,
+        grossProfit,
+        transferTax,
+        netProfit,
+        loanAmount,
+        cashDiff,
+        actualInvest,
+        roi,
+        bidToSalePct
+      };
+    }
+
+    function renderCalc(withAnim = false) {
+      const tab = getActiveCalcTab();
+      if (!tab) return;
+
+      // 1. 시트 탭 바
+      const tabsBar = document.getElementById('calcTabsBar');
+      if (tabsBar) {
+        tabsBar.innerHTML = calcState.tabs.map(t => {
+          const active = t.id === tab.id;
+          return `
+            <button type="button" onclick="selectCalcTab('${t.id}')"
+              class="px-4 py-2 rounded-2xl text-xs font-extrabold whitespace-nowrap border transition ${active
+                ? 'bg-[#111827] dark:bg-white text-white dark:text-gray-900 border-transparent shadow-md'
+                : 'bg-white/80 dark:bg-white/5 text-gray-600 dark:text-gray-300 border-gray-200/80 dark:border-white/10 hover:bg-white dark:hover:bg-white/10'}">
+              ${escapeHTML(t.name)} <span class="opacity-65 ml-1 tabular-nums">${t.groups.length}</span>
+            </button>`;
+        }).join('');
+      }
+
+      // 2. KPI 집계
+      let totalOptions = 0;
+      let finalCount = 0;
+      let bestNet = -Infinity;
+      let bestNetLabel = '-';
+      let bestRoi = -Infinity;
+      let bestRoiLabel = '-';
+
+      tab.groups.forEach(g => {
+        g.options.forEach(o => {
+          totalOptions++;
+          if (o.isFinal) finalCount++;
+          const c = computeOption(g, o);
+          if (c.netProfit > bestNet) { bestNet = c.netProfit; bestNetLabel = `${g.caseNo} · ${o.label}`; }
+          if (c.roi > bestRoi) { bestRoi = c.roi; bestRoiLabel = `${g.caseNo} · ${o.label}`; }
+        });
+      });
+
+      const kpiBar = document.getElementById('calcKpiBar');
+      if (kpiBar) {
+        kpiBar.innerHTML = `
+          <div class="glass-panel spotlight-card rounded-3xl p-4 sm:p-5">
+            <div class="text-[11px] font-extrabold text-gray-400">검토 물건 / 옵션</div>
+            <div class="mt-1.5 text-2xl sm:text-3xl font-black tabular-nums">${tab.groups.length}<span class="text-sm font-bold text-gray-400 ml-1">물건</span></div>
+            <div class="text-xs font-bold text-gray-500 dark:text-gray-400 mt-1">총 ${totalOptions}개 입찰 시나리오</div>
+          </div>
+          <div class="glass-panel spotlight-card rounded-3xl p-4 sm:p-5">
+            <div class="text-[11px] font-extrabold text-amber-600 dark:text-amber-400">최종 확정 입찰가</div>
+            <div class="mt-1.5 text-2xl sm:text-3xl font-black tabular-nums text-amber-600 dark:text-amber-400">${finalCount}<span class="text-sm font-bold opacity-70 ml-1">건 확정</span></div>
+            <div class="text-xs font-bold text-gray-500 dark:text-gray-400 mt-1">${tab.groups.length > 0 ? Math.round((finalCount / tab.groups.length) * 100) : 0}% 의사결정 완료</div>
+          </div>
+          <div class="glass-panel spotlight-card rounded-3xl p-4 sm:p-5">
+            <div class="text-[11px] font-extrabold text-blue-600 dark:text-blue-400">최고 세후 순수익</div>
+            <div class="mt-1.5 text-2xl sm:text-3xl font-black tabular-nums text-[#3182f6] dark:text-blue-400">${bestNet > -Infinity ? formatMan(bestNet) : '-'}</div>
+            <div class="text-xs font-bold text-gray-500 dark:text-gray-400 mt-1 truncate">${escapeHTML(bestNetLabel)}</div>
+          </div>
+          <div class="glass-panel spotlight-card rounded-3xl p-4 sm:p-5">
+            <div class="text-[11px] font-extrabold text-emerald-600 dark:text-emerald-400">최고 수익률 (ROI)</div>
+            <div class="mt-1.5 text-2xl sm:text-3xl font-black tabular-nums text-emerald-600 dark:text-emerald-400">${bestRoi > -Infinity ? `${bestRoi.toFixed(1)}%` : '-'}</div>
+            <div class="text-xs font-bold text-gray-500 dark:text-gray-400 mt-1 truncate">${escapeHTML(bestRoiLabel)}</div>
+          </div>`;
+      }
+
+      // 3. 필터 버튼 스타일
+      const onlyBtn = document.getElementById('onlyFinalBtn');
+      if (onlyBtn) {
+        onlyBtn.className = onlyFinalMode
+          ? 'px-4 py-2.5 rounded-2xl text-xs font-extrabold border flex items-center gap-1.5 bg-amber-500 text-white border-amber-500 shadow-md shadow-amber-500/25'
+          : 'px-4 py-2.5 rounded-2xl text-xs font-extrabold border flex items-center gap-1.5 bg-white/80 dark:bg-white/5 border-gray-200 dark:border-white/10 text-gray-600 dark:text-gray-300';
+      }
+
+      const cardsBtn = document.getElementById('calcViewCardsBtn');
+      const tableBtn = document.getElementById('calcViewTableBtn');
+      if (cardsBtn && tableBtn) {
+        const activeCls = 'px-3.5 py-2 rounded-xl text-xs font-extrabold flex items-center gap-1.5 bg-white dark:bg-[#1e2430] text-gray-900 dark:text-white shadow-sm';
+        const idleCls = 'px-3.5 py-2 rounded-xl text-xs font-extrabold flex items-center gap-1.5 text-gray-500 dark:text-gray-400';
+        cardsBtn.className = calcViewMode === 'cards' ? activeCls : idleCls;
+        tableBtn.className = calcViewMode === 'table' ? activeCls : idleCls;
+      }
+
+      // 4. 사건번호 빠른 필터 칩
+      if (selectedCaseFilter !== 'ALL' && !tab.groups.some(g => g.id === selectedCaseFilter)) {
+        selectedCaseFilter = 'ALL';
+      }
+      const chipsEl = document.getElementById('caseFilterChips');
+      if (chipsEl) {
+        chipsEl.innerHTML = [
+          `<button type="button" onclick="selectCaseFilter('ALL')" class="px-3.5 py-1.5 rounded-full text-xs font-extrabold whitespace-nowrap transition ${selectedCaseFilter === 'ALL' ? 'bg-[#3182f6] text-white shadow-sm' : 'bg-gray-100 dark:bg-white/10 text-gray-600 dark:text-gray-300'}">전체 물건 (${tab.groups.length})</button>`,
+          ...tab.groups.map(g => {
+            const hasFinal = g.options.some(o => o.isFinal);
+            const active = selectedCaseFilter === g.id;
+            return `<button type="button" onclick="selectCaseFilter('${g.id}')" class="px-3.5 py-1.5 rounded-full text-xs font-extrabold whitespace-nowrap transition flex items-center gap-1.5 ${active ? 'bg-[#111827] dark:bg-white text-white dark:text-gray-900 shadow-sm' : 'bg-gray-100 dark:bg-white/10 text-gray-600 dark:text-gray-300'}">
+              ${hasFinal ? '<span class="text-amber-500">★</span>' : ''}
+              <span>${escapeHTML(g.caseNo || '사건번호')}</span>
+              <span class="opacity-60 text-[10px]">(${g.options.length})</span>
+            </button>`;
+          })
+        ].join('');
+      }
+
+      // 5. 검색 및 필터 적용
+      const q = (document.getElementById('calcSearchInput')?.value || '').trim().toLowerCase();
+      const filteredGroups = tab.groups.filter(g => {
+        if (selectedCaseFilter !== 'ALL' && g.id !== selectedCaseFilter) return false;
+        if (onlyFinalMode && !g.options.some(o => o.isFinal)) return false;
+        if (q) {
+          const hay = `${g.caseNo} ${g.address} ${g.memo} ${g.options.map(o => o.label).join(' ')}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      const container = document.getElementById('calcGroupsContainer');
+      const emptyEl = document.getElementById('calcEmptyState');
+
+      if (filteredGroups.length === 0) {
+        if (container) container.innerHTML = '';
+        if (emptyEl) emptyEl.classList.remove('hidden');
+      } else {
+        if (emptyEl) emptyEl.classList.add('hidden');
+        if (container) {
+          container.innerHTML = filteredGroups.map(g => renderCaseGroupHTML(g, withAnim)).join('');
+        }
+      }
+      refreshIcons();
+    }
+
+    function renderCaseGroupHTML(g, withAnim) {
+      const visibleOptions = onlyFinalMode ? g.options.filter(o => o.isFinal) : g.options;
+      const finalOpt = g.options.find(o => o.isFinal);
+      const finalCalc = finalOpt ? computeOption(g, finalOpt) : null;
+
+      return `
+        <section class="glass-panel rounded-[32px] p-5 sm:p-6 space-y-5">
+          <!-- 사건번호 헤더 -->
+          <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-gray-200/70 dark:border-white/10">
+            <div class="flex-1 min-w-0 space-y-2">
+              <div class="flex flex-wrap items-center gap-2">
+                <input type="text" value="${escapeHTML(g.caseNo)}" onchange="updateGroupField('${g.id}', 'caseNo', this.value)"
+                  placeholder="사건번호 (예: 2026타경52)"
+                  class="text-lg sm:text-xl font-black bg-transparent border-b-2 border-transparent focus:border-[#3182f6] focus:outline-none text-[#3182f6] dark:text-blue-400 w-44 sm:w-52" />
+                ${finalCalc ? `
+                  <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-100/90 dark:bg-amber-950/60 border border-amber-300/80 dark:border-amber-700/60 text-amber-800 dark:text-amber-300 text-xs font-extrabold tabular-nums">
+                    ★ 확정 ${formatMan(finalCalc.bidPrice)} · 순수익 ${formatMan(finalCalc.netProfit)} (${finalCalc.roi.toFixed(1)}%)
+                  </span>` : `<span class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-gray-100 dark:bg-white/10 text-gray-500 dark:text-gray-400">최종 입찰가 미확정</span>`}
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <input type="text" value="${escapeHTML(g.address)}" onchange="updateGroupField('${g.id}', 'address', this.value)"
+                  placeholder="물건 주소 / 단지명 입력..."
+                  class="w-full px-3 py-1.5 rounded-xl bg-gray-100/70 dark:bg-white/5 border border-transparent focus:border-[#3182f6] text-xs font-bold text-gray-700 dark:text-gray-200 focus:outline-none" />
+                <input type="text" value="${escapeHTML(g.memo)}" onchange="updateGroupField('${g.id}', 'memo', this.value)"
+                  placeholder="현장 임장 메모 / 특이사항..."
+                  class="w-full px-3 py-1.5 rounded-xl bg-gray-100/70 dark:bg-white/5 border border-transparent focus:border-[#3182f6] text-xs font-semibold text-gray-500 dark:text-gray-400 focus:outline-none" />
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2 shrink-0">
+              <button type="button" onclick="addOption('${g.id}')" class="btn-shine px-3.5 py-2 rounded-2xl bg-[#3182f6] text-white text-xs font-extrabold flex items-center gap-1.5 shadow-md shadow-blue-500/20">
+                <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                <span>옵션 추가</span>
+              </button>
+              <button type="button" onclick="sendGroupToLog('${g.id}')" class="px-3.5 py-2 rounded-2xl bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-800/40 text-xs font-extrabold flex items-center gap-1.5">
+                <i data-lucide="book-open-text" class="w-3.5 h-3.5"></i>
+                <span>일지로 보내기</span>
+              </button>
+              <button type="button" onclick="sendGroupToLoan('${g.id}')" class="px-3.5 py-2 rounded-2xl bg-teal-50 hover:bg-teal-100 dark:bg-teal-950/40 text-teal-700 dark:text-teal-300 border border-teal-200/70 dark:border-teal-800/40 text-xs font-extrabold flex items-center gap-1.5">
+                <i data-lucide="landmark" class="w-3.5 h-3.5"></i>
+                <span>대출비교</span>
+              </button>
+              <button type="button" onclick="deleteCaseGroup('${g.id}')" title="물건 삭제" class="p-2 rounded-2xl bg-gray-100 hover:bg-red-50 dark:bg-white/10 dark:hover:bg-red-950/40 text-gray-400 hover:text-red-500">
+                <i data-lucide="trash-2" class="w-4 h-4"></i>
+              </button>
+            </div>
+          </div>
+
+          <!-- 옵션 비교 영역 -->
+          ${calcViewMode === 'cards'
+            ? `<div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">${visibleOptions.map((o, idx) => renderOptionCardHTML(g, o, idx, withAnim)).join('')}</div>`
+            : renderOptionTableHTML(g, visibleOptions)}
+        </section>`;
+    }
+
+    function renderOptionCardHTML(g, o, idx, withAnim) {
+      const c = computeOption(g, o);
+      const panel = openOptionPanels[o.id] || { interior: false, rates: false };
+      const sliderVal = Math.max(60, Math.min(105, Math.round(c.bidToSalePct * 2) / 2));
+      const profitColor = c.netProfit >= 0 ? 'text-[#3182f6] dark:text-blue-400' : 'text-red-500';
+      const roiColor = c.roi >= 15 ? 'text-emerald-600 dark:text-emerald-400' : (c.roi >= 0 ? 'text-amber-600 dark:text-amber-400' : 'text-red-500');
+      const animClass = withAnim ? 'animate-card' : '';
+      const delayStyle = withAnim ? `style="animation-delay:${Math.min(idx * 45, 220)}ms"` : '';
+
+      return `
+        <article id="optCard_${o.id}" ${delayStyle}
+          class="${animClass} spotlight-card rounded-3xl p-5 border-2 transition-all flex flex-col justify-between space-y-4 ${o.isFinal
+            ? 'final-card bg-gradient-to-b from-amber-50/70 via-white/95 to-white dark:from-amber-950/35 dark:via-[#161a22] dark:to-[#161a22]'
+            : 'bg-white/85 dark:bg-[#161a22]/90 border-gray-200/80 dark:border-white/10'}">
+
+          <!-- 상단 옵션명 & 확정/복제/삭제 -->
+          <div class="flex items-center justify-between gap-2">
+            <input type="text" value="${escapeHTML(o.label)}" onchange="updateOptionField('${g.id}', '${o.id}', 'label', this.value)"
+              class="min-w-0 flex-1 text-sm font-extrabold bg-transparent border-b border-transparent focus:border-[#3182f6] focus:outline-none truncate" />
+            <div class="flex items-center gap-1 shrink-0">
+              <button type="button" onclick="toggleFinalOption('${g.id}', '${o.id}', event)"
+                class="px-2.5 py-1.5 rounded-xl text-[11px] font-extrabold flex items-center gap-1 transition ${o.isFinal
+                  ? 'bg-amber-500 text-white shadow-md shadow-amber-500/30'
+                  : 'bg-gray-100 hover:bg-amber-50 dark:bg-white/10 dark:hover:bg-amber-950/50 text-gray-600 dark:text-gray-300 hover:text-amber-600'}">
+                <span>${o.isFinal ? '★ 확정됨' : '☆ 최종 확정'}</span>
+              </button>
+              <button type="button" onclick="duplicateOption('${g.id}', '${o.id}')" title="옵션 복제" class="p-1.5 rounded-xl text-gray-400 hover:text-[#3182f6] hover:bg-blue-50 dark:hover:bg-white/10">
+                <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+              </button>
+              <button type="button" onclick="deleteOption('${g.id}', '${o.id}')" title="옵션 삭제" class="p-1.5 rounded-xl text-gray-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/40">
+                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+              </button>
+            </div>
+          </div>
+
+          <!-- 적정매도가 & 입찰가 + 슬라이더 -->
+          <div class="space-y-3 p-4 rounded-2xl bg-gray-50/90 dark:bg-white/5 border border-gray-200/60 dark:border-white/10">
+            <div>
+              <div class="flex items-center justify-between mb-1">
+                <label class="text-[11px] font-extrabold text-gray-500 dark:text-gray-400">적정매도가</label>
+                <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-md ${c.hasCustomSale ? 'bg-indigo-100 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300' : 'bg-gray-200/80 text-gray-500 dark:bg-white/10 dark:text-gray-400'}">${c.hasCustomSale ? '개별' : '공통'}</span>
+              </div>
+              <div class="relative">
+                <input type="text" inputmode="numeric" value="${c.targetSale ? formatNumber(c.targetSale) : ''}"
+                  onchange="updateOptionField('${g.id}', '${o.id}', 'targetSale', this.value)"
+                  placeholder="${g.targetSale ? formatNumber(g.targetSale) : '매도가 입력'}"
+                  class="w-full px-3.5 py-2 pr-8 rounded-xl bg-white dark:bg-[#11151e] border border-gray-200 dark:border-white/10 text-sm font-extrabold text-right tabular-nums focus:outline-none focus:ring-2 focus:ring-[#3182f6]" />
+                <span class="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-gray-400">원</span>
+              </div>
+            </div>
+
+            <div>
+              <div class="flex items-center justify-between mb-1">
+                <label class="text-[11px] font-extrabold text-gray-700 dark:text-gray-200">입찰가</label>
+                <span id="optPct_${o.id}" class="text-xs font-black tabular-nums ${o.isFinal ? 'text-amber-600 dark:text-amber-400' : 'text-[#3182f6] dark:text-blue-400'}">매도가 대비 ${c.bidToSalePct.toFixed(1)}%</span>
+              </div>
+              <div class="relative">
+                <input id="optBidInput_${o.id}" type="text" inputmode="numeric" value="${formatNumber(c.bidPrice)}"
+                  onchange="updateOptionField('${g.id}', '${o.id}', 'bidPrice', this.value)"
+                  class="w-full px-3.5 py-2.5 pr-8 rounded-xl bg-white dark:bg-[#11151e] border-2 ${o.isFinal ? 'border-amber-400' : 'border-blue-300/80 dark:border-blue-700/60'} text-lg font-black text-right tabular-nums focus:outline-none focus:ring-2 focus:ring-[#3182f6]" />
+                <span class="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-gray-400">원</span>
+              </div>
+              <div class="mt-2.5">
+                <input type="range" min="60" max="105" step="0.5" value="${sliderVal}"
+                  oninput="handleBidSliderInput('${g.id}', '${o.id}', this.value)"
+                  onchange="handleBidSliderCommit('${g.id}', '${o.id}', this.value)"
+                  class="bid-slider no-press w-full ${o.isFinal ? 'final-slider' : ''}" />
+              </div>
+            </div>
+          </div>
+
+          <!-- 핵심 수익 결과 2x2 -->
+          <div class="grid grid-cols-2 gap-2.5">
+            <div class="p-3 rounded-2xl bg-blue-50/70 dark:bg-blue-950/35 border border-blue-200/50 dark:border-blue-800/40">
+              <div class="text-[11px] font-bold text-gray-500 dark:text-gray-400">세후 순수익</div>
+              <div id="optNet_${o.id}" class="text-base font-black tabular-nums mt-0.5 ${profitColor}">${formatMan(c.netProfit)}</div>
+              <div id="optGross_${o.id}" class="text-[10px] font-semibold text-gray-400 tabular-nums">세전 ${formatMan(c.grossProfit)}</div>
+            </div>
+            <div class="p-3 rounded-2xl bg-emerald-50/70 dark:bg-emerald-950/35 border border-emerald-200/50 dark:border-emerald-800/40">
+              <div class="text-[11px] font-bold text-gray-500 dark:text-gray-400">수익률 (ROI)</div>
+              <div id="optRoi_${o.id}" class="text-base font-black tabular-nums mt-0.5 ${roiColor}">${c.roi.toFixed(1)}%</div>
+              <div id="optInvest_${o.id}" class="text-[10px] font-semibold text-gray-400 tabular-nums">실투자 ${formatMan(c.actualInvest)}</div>
+            </div>
+          </div>
+
+          <!-- 주요 경비 입력 -->
+          <div class="space-y-2 text-xs">
+            <div class="flex items-center justify-between text-gray-500 dark:text-gray-400 px-1">
+              <span class="font-bold">총 필요경비</span>
+              <span id="optExp_${o.id}" class="font-extrabold text-rose-600 dark:text-rose-400 tabular-nums">${formatNumber(c.totalExpense)}원</span>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block text-[10px] font-bold text-gray-400 mb-1">미납관리비</label>
+                <input type="text" inputmode="numeric" value="${formatNumber(c.unpaidFee)}"
+                  onchange="updateOptionField('${g.id}', '${o.id}', 'unpaidFee', this.value)"
+                  class="w-full px-2.5 py-1.5 rounded-xl bg-gray-100/80 dark:bg-white/5 border border-gray-200/70 dark:border-white/10 text-xs font-bold text-right tabular-nums" />
+              </div>
+              <div>
+                <label class="block text-[10px] font-bold text-gray-400 mb-1">명도비</label>
+                <input type="text" inputmode="numeric" value="${formatNumber(c.evictionFee)}"
+                  onchange="updateOptionField('${g.id}', '${o.id}', 'evictionFee', this.value)"
+                  class="w-full px-2.5 py-1.5 rounded-xl bg-gray-100/80 dark:bg-white/5 border border-gray-200/70 dark:border-white/10 text-xs font-bold text-right tabular-nums" />
+              </div>
+            </div>
+
+            <!-- 인테리어 세부 항목 아코디언 -->
+            <div class="rounded-2xl border border-gray-200/70 dark:border-white/10 overflow-hidden">
+              <button type="button" onclick="toggleOptionPanel('${o.id}', 'interior')"
+                class="w-full px-3 py-2 flex items-center justify-between bg-gray-50/80 dark:bg-white/5 text-xs font-extrabold">
+                <span class="flex items-center gap-1.5"><i data-lucide="hammer" class="w-3.5 h-3.5 text-orange-500"></i>인테리어비</span>
+                <span class="tabular-nums text-gray-700 dark:text-gray-200">${formatNumber(c.interiorTotal)}원 ${panel.interior ? '▲' : '▼'}</span>
+              </button>
+              ${panel.interior ? `
+                <div class="p-3 grid grid-cols-2 gap-2 bg-white/70 dark:bg-black/20">
+                  ${INTERIOR_ITEMS.map(it => `
+                    <div>
+                      <label class="block text-[10px] font-bold text-gray-400 mb-0.5">${it.label}</label>
+                      <input type="text" inputmode="numeric" value="${formatNumber(o.interior?.[it.key] || 0)}"
+                        onchange="updateOptionInterior('${g.id}', '${o.id}', '${it.key}', this.value)"
+                        class="w-full px-2 py-1 rounded-lg bg-gray-100/80 dark:bg-white/5 border border-gray-200/70 dark:border-white/10 text-xs font-bold text-right tabular-nums" />
+                    </div>`).join('')}
+                </div>` : ''}
+            </div>
+
+            <!-- 개별 요율 설정 아코디언 -->
+            <div class="rounded-2xl border border-gray-200/70 dark:border-white/10 overflow-hidden">
+              <button type="button" onclick="toggleOptionPanel('${o.id}', 'rates')"
+                class="w-full px-3 py-2 flex items-center justify-between bg-gray-50/80 dark:bg-white/5 text-xs font-extrabold">
+                <span class="flex items-center gap-1.5"><i data-lucide="sliders-horizontal" class="w-3.5 h-3.5 text-[#3182f6]"></i>요율 설정</span>
+                <span class="text-[11px] font-bold text-gray-400 tabular-nums">취득 ${c.r.acqTax}% · 금융 ${c.r.finance}% · 양도 ${c.r.transferTax}% ${panel.rates ? '▲' : '▼'}</span>
+              </button>
+              ${panel.rates ? `
+                <div class="p-3 space-y-2.5 bg-white/70 dark:bg-black/20">
+                  <div class="grid grid-cols-2 gap-2">
+                    <div>
+                      <label class="block text-[10px] font-bold text-gray-400 mb-0.5">취득세+법무 (%)</label>
+                      <input type="number" step="0.1" value="${c.r.acqTax}" onchange="updateOptionRate('${g.id}', '${o.id}', 'acqTax', this.value)"
+                        class="w-full px-2 py-1 rounded-lg bg-gray-100/80 dark:bg-white/5 border border-gray-200/70 dark:border-white/10 text-xs font-bold text-right tabular-nums" />
+                    </div>
+                    <div>
+                      <label class="block text-[10px] font-bold text-gray-400 mb-0.5">금융비용 (%)</label>
+                      <input type="number" step="0.1" value="${c.r.finance}" onchange="updateOptionRate('${g.id}', '${o.id}', 'finance', this.value)"
+                        class="w-full px-2 py-1 rounded-lg bg-gray-100/80 dark:bg-white/5 border border-gray-200/70 dark:border-white/10 text-xs font-bold text-right tabular-nums" />
+                    </div>
+                    <div>
+                      <label class="block text-[10px] font-bold text-gray-400 mb-0.5">중개수수료 (%)</label>
+                      <input type="number" step="0.1" value="${c.r.brokerage}" onchange="updateOptionRate('${g.id}', '${o.id}', 'brokerage', this.value)"
+                        class="w-full px-2 py-1 rounded-lg bg-gray-100/80 dark:bg-white/5 border border-gray-200/70 dark:border-white/10 text-xs font-bold text-right tabular-nums" />
+                    </div>
+                    <div>
+                      <label class="block text-[10px] font-bold text-gray-400 mb-0.5">대출비율 (%)</label>
+                      <input type="number" step="1" value="${c.r.loanRatio}" onchange="updateOptionRate('${g.id}', '${o.id}', 'loanRatio', this.value)"
+                        class="w-full px-2 py-1 rounded-lg bg-gray-100/80 dark:bg-white/5 border border-gray-200/70 dark:border-white/10 text-xs font-bold text-right tabular-nums" />
+                    </div>
+                  </div>
+                  <div>
+                    <div class="flex items-center justify-between mb-1">
+                      <label class="text-[10px] font-bold text-gray-400">양도세율 (%)</label>
+                      <span class="text-[10px] font-extrabold text-gray-600 dark:text-gray-300 tabular-nums">예상 양도세 ${formatNumber(c.transferTax)}원</span>
+                    </div>
+                    <div class="flex flex-wrap gap-1">
+                      ${TAX_PRESETS.map(p => `<button type="button" onclick="updateOptionRate('${g.id}', '${o.id}', 'transferTax', ${p})"
+                        class="px-2 py-0.5 rounded-lg text-[10px] font-extrabold ${Number(c.r.transferTax) === p ? 'bg-[#3182f6] text-white' : 'bg-gray-100 dark:bg-white/10 text-gray-600 dark:text-gray-300'}">${p}%</button>`).join('')}
+                    </div>
+                  </div>
+                </div>` : ''}
+            </div>
+          </div>
+
+          <!-- 하단 자금 요약 -->
+          <div class="pt-3 border-t border-gray-200/60 dark:border-white/10 grid grid-cols-3 gap-2 text-center text-[11px] tabular-nums">
+            <div>
+              <div class="text-gray-400 font-semibold">대출 (${c.r.loanRatio}%)</div>
+              <div id="optLoan_${o.id}" class="font-extrabold text-gray-700 dark:text-gray-200 mt-0.5">${formatMan(c.loanAmount)}</div>
+            </div>
+            <div>
+              <div class="text-gray-400 font-semibold">차액</div>
+              <div id="optDiff_${o.id}" class="font-extrabold text-gray-700 dark:text-gray-200 mt-0.5">${formatMan(c.cashDiff)}</div>
+            </div>
+            <div>
+              <div class="text-gray-400 font-semibold">양도세 (${c.r.transferTax}%)</div>
+              <div id="optTax_${o.id}" class="font-extrabold text-gray-700 dark:text-gray-200 mt-0.5">${formatMan(c.transferTax)}</div>
+            </div>
+          </div>
+        </article>`;
+    }
+
+    function renderOptionTableHTML(g, options) {
+      return `
+        <div class="overflow-x-auto rounded-2xl border border-gray-200/70 dark:border-white/10">
+          <table class="w-full text-left border-collapse min-w-[780px] text-xs tabular-nums">
+            <thead>
+              <tr class="bg-gray-50/80 dark:bg-white/5 border-b border-gray-200/70 dark:border-white/10 text-gray-500 dark:text-gray-400 font-extrabold">
+                <th class="py-3 px-3">옵션</th>
+                <th class="py-3 px-3 text-right">적정매도가</th>
+                <th class="py-3 px-3 text-right">입찰가 (매도가%)</th>
+                <th class="py-3 px-3 text-right">총 경비</th>
+                <th class="py-3 px-3 text-right">세후 순수익</th>
+                <th class="py-3 px-3 text-right">실투자금</th>
+                <th class="py-3 px-3 text-right">ROI</th>
+                <th class="py-3 px-3 text-center">확정</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-gray-100 dark:divide-white/5">
+              ${options.map(o => {
+                const c = computeOption(g, o);
+                return `
+                  <tr class="${o.isFinal ? 'bg-amber-50/70 dark:bg-amber-950/30 font-bold' : 'hover:bg-gray-50/60 dark:hover:bg-white/5'}">
+                    <td class="py-3 px-3 font-extrabold">${escapeHTML(o.label)}</td>
+                    <td class="py-3 px-3 text-right">${formatNumber(c.targetSale)}원 <span class="text-[10px] text-gray-400">(${c.hasCustomSale ? '개별' : '공통'})</span></td>
+                    <td class="py-3 px-3 text-right font-extrabold text-[#3182f6] dark:text-blue-400">${formatNumber(c.bidPrice)}원 <span class="text-[10px] opacity-75">(${c.bidToSalePct.toFixed(1)}%)</span></td>
+                    <td class="py-3 px-3 text-right text-rose-600 dark:text-rose-400">${formatNumber(c.totalExpense)}원</td>
+                    <td class="py-3 px-3 text-right font-black ${c.netProfit >= 0 ? 'text-[#3182f6] dark:text-blue-400' : 'text-red-500'}">${formatNumber(c.netProfit)}원</td>
+                    <td class="py-3 px-3 text-right">${formatNumber(c.actualInvest)}원</td>
+                    <td class="py-3 px-3 text-right font-black text-emerald-600 dark:text-emerald-400">${c.roi.toFixed(1)}%</td>
+                    <td class="py-3 px-3 text-center">
+                      <button type="button" onclick="toggleFinalOption('${g.id}', '${o.id}', event)"
+                        class="px-2.5 py-1 rounded-xl text-[11px] font-extrabold ${o.isFinal ? 'bg-amber-500 text-white' : 'bg-gray-100 dark:bg-white/10 text-gray-600 dark:text-gray-300'}">${o.isFinal ? '★ 확정' : '선택'}</button>
+                    </td>
+                  </tr>`;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>`;
+    }
+
+    // 슬라이더 드래그 중에는 카드 전체를 재렌더링하지 않고 수치만 부분 업데이트
+    function handleBidSliderInput(groupId, optId, pctVal) {
+      const g = getActiveCalcTab()?.groups.find(x => x.id === groupId);
+      const o = g?.options.find(x => x.id === optId);
+      if (!g || !o) return;
+      const baseSale = (o.targetSale !== null && o.targetSale !== undefined && o.targetSale !== '') ? Number(o.targetSale) : Number(g.targetSale);
+      if (!baseSale) return;
+      o.bidPrice = Math.round((baseSale * (Number(pctVal) / 100)) / 100000) * 100000;
+      const c = computeOption(g, o);
+
+      const setTxt = (id, txt) => { const el = document.getElementById(id); if (el) el.textContent = txt; };
+      const bidInput = document.getElementById(`optBidInput_${optId}`);
+      if (bidInput) bidInput.value = formatNumber(c.bidPrice);
+      setTxt(`optPct_${optId}`, `매도가 대비 ${c.bidToSalePct.toFixed(1)}%`);
+      setTxt(`optNet_${optId}`, formatMan(c.netProfit));
+      setTxt(`optGross_${optId}`, `세전 ${formatMan(c.grossProfit)}`);
+      setTxt(`optRoi_${optId}`, `${c.roi.toFixed(1)}%`);
+      setTxt(`optInvest_${optId}`, `실투자 ${formatMan(c.actualInvest)}`);
+      setTxt(`optExp_${optId}`, `${formatNumber(c.totalExpense)}원`);
+      setTxt(`optLoan_${optId}`, formatMan(c.loanAmount));
+      setTxt(`optDiff_${optId}`, formatMan(c.cashDiff));
+      setTxt(`optTax_${optId}`, formatMan(c.transferTax));
+    }
+
+    function handleBidSliderCommit(groupId, optId, pctVal) {
+      handleBidSliderInput(groupId, optId, pctVal);
+      saveCalcData();
+      renderCalc(false);
+    }
+
+    function selectCalcTab(tabId) {
+      calcState.activeTabId = tabId;
+      selectedCaseFilter = 'ALL';
+      saveCalcData(true);
+      renderCalc(true);
+    }
+
+    async function addCalcTab() {
+      const name = await showCustomDialog({ title: '새 시트 탭 추가', message: '새 탭 이름을 입력하세요.', mode: 'prompt', placeholder: '예: 2026-09 입찰예정' });
+      if (!name || !name.trim()) return;
+      const newTab = { id: uid('tab'), name: name.trim(), groups: [] };
+      calcState.tabs.push(newTab);
+      calcState.activeTabId = newTab.id;
+      selectedCaseFilter = 'ALL';
+      saveCalcData();
+      renderCalc(true);
+      showToast(`'${newTab.name}' 탭이 생성되었습니다.`);
+    }
+
+    async function renameActiveCalcTab() {
+      const tab = getActiveCalcTab();
+      if (!tab) return;
+      const name = await showCustomDialog({ title: '탭 이름 변경', message: '새 이름을 입력하세요.', mode: 'prompt', defaultValue: tab.name });
+      if (!name || !name.trim()) return;
+      tab.name = name.trim();
+      saveCalcData();
+      renderCalc(false);
+      showToast('탭 이름이 변경되었습니다.');
+    }
+
+    async function deleteActiveCalcTab() {
+      if (calcState.tabs.length <= 1) {
+        await showCustomDialog({ title: '삭제 불가', message: '최소 1개의 시트 탭은 유지해야 합니다.', mode: 'alert' });
+        return;
+      }
+      const tab = getActiveCalcTab();
+      const ok = await showCustomDialog({ title: '탭 삭제', message: `'${tab.name}' 탭과 포함된 모든 물건을 삭제하시겠습니까?`, mode: 'confirm', confirmText: '삭제' });
+      if (!ok) return;
+      calcState.tabs = calcState.tabs.filter(t => t.id !== tab.id);
+      calcState.activeTabId = calcState.tabs[0].id;
+      selectedCaseFilter = 'ALL';
+      saveCalcData();
+      renderCalc(true);
+      showToast('탭이 삭제되었습니다.');
+    }
+
+    async function addCaseGroup() {
+      const caseNo = await showCustomDialog({ title: '새 경매 물건 추가', message: '사건번호를 입력하세요.', mode: 'prompt', placeholder: '예: 2026타경1234' });
+      if (caseNo === null) return;
+      const tab = getActiveCalcTab();
+      if (!tab) return;
+      const g = {
+        id: uid('grp'),
+        caseNo: caseNo.trim() || `신규사건 ${tab.groups.length + 1}`,
+        address: '',
+        memo: '',
+        appraisal: 0,
+        minPrice: 0,
+        targetSale: 300000000,
+        actualSale: 0,
+        options: [
+          makeOption({ label: '보수적 (88%)', targetSale: 300000000, bidPrice: 264000000 }),
+          makeOption({ label: '기준안 (90%)', targetSale: 300000000, bidPrice: 270000000 })
+        ]
+      };
+      tab.groups.unshift(g);
+      selectedCaseFilter = 'ALL';
+      saveCalcData();
+      renderCalc(true);
+      showToast(`'${g.caseNo}' 물건이 추가되었습니다.`);
+    }
+
+    async function deleteCaseGroup(groupId) {
+      const tab = getActiveCalcTab();
+      const g = tab?.groups.find(x => x.id === groupId);
+      if (!g) return;
+      const ok = await showCustomDialog({ title: '물건 삭제', message: `'${g.caseNo}' 물건과 모든 입찰 옵션을 삭제하시겠습니까?`, mode: 'confirm', confirmText: '삭제' });
+      if (!ok) return;
+      tab.groups = tab.groups.filter(x => x.id !== groupId);
+      saveCalcData();
+      renderCalc(false);
+      showToast('물건이 삭제되었습니다.');
+    }
+
+    function updateGroupField(groupId, field, val) {
+      const g = getActiveCalcTab()?.groups.find(x => x.id === groupId);
+      if (!g) return;
+      g[field] = val;
+      saveCalcData();
+      renderCalc(false);
+    }
+
+    function addOption(groupId) {
+      const g = getActiveCalcTab()?.groups.find(x => x.id === groupId);
+      if (!g) return;
+      const base = g.options[g.options.length - 1];
+      const next = base
+        ? makeOption({
+            ...JSON.parse(JSON.stringify(base)),
+            id: uid('opt'),
+            label: `옵션 ${g.options.length + 1}`,
+            isFinal: false
+          })
+        : makeOption({ label: `옵션 ${g.options.length + 1}`, targetSale: g.targetSale || 300000000, bidPrice: Math.round((g.targetSale || 300000000) * 0.9) });
+      g.options.push(next);
+      saveCalcData();
+      renderCalc(false);
+      showToast('새 입찰 옵션이 추가되었습니다.');
+    }
+
+    function duplicateOption(groupId, optId) {
+      const g = getActiveCalcTab()?.groups.find(x => x.id === groupId);
+      const src = g?.options.find(o => o.id === optId);
+      if (!g || !src) return;
+      const copy = makeOption({
+        ...JSON.parse(JSON.stringify(src)),
+        id: uid('opt'),
+        label: `${src.label} (복사)`,
+        isFinal: false
+      });
+      g.options.push(copy);
+      saveCalcData();
+      renderCalc(false);
+      showToast('옵션이 복제되었습니다.');
+    }
+
+    async function deleteOption(groupId, optId) {
+      const g = getActiveCalcTab()?.groups.find(x => x.id === groupId);
+      if (!g) return;
+      if (g.options.length <= 1) {
+        await showCustomDialog({ title: '삭제 불가', message: '물건당 최소 1개의 입찰 옵션은 유지해야 합니다.', mode: 'alert' });
+        return;
+      }
+      g.options = g.options.filter(o => o.id !== optId);
+      saveCalcData();
+      renderCalc(false);
+      showToast('옵션이 삭제되었습니다.');
+    }
+
+    function toggleFinalOption(groupId, optId, ev) {
+      const g = getActiveCalcTab()?.groups.find(x => x.id === groupId);
+      const target = g?.options.find(o => o.id === optId);
+      if (!g || !target) return;
+      const willBeFinal = !target.isFinal;
+      g.options.forEach(o => { o.isFinal = (o.id === optId) ? willBeFinal : false; });
+      saveCalcData();
+      renderCalc(false);
+      if (willBeFinal) {
+        const cx = ev?.clientX || window.innerWidth / 2;
+        const cy = ev?.clientY || window.innerHeight * 0.35;
+        fireConfetti(cx, cy, 42);
+        showToast(`'${target.label}' 옵션이 최종 입찰가로 확정되었습니다!`);
+      } else {
+        showToast('최종 입찰가 확정이 해제되었습니다.');
+      }
+    }
+
+    function updateOptionField(groupId, optId, field, val) {
+      const g = getActiveCalcTab()?.groups.find(x => x.id === groupId);
+      const o = g?.options.find(x => x.id === optId);
+      if (!o) return;
+      if (field === 'label') {
+        o.label = val;
+      } else if (field === 'targetSale') {
+        const trimmed = String(val ?? '').trim();
+        o.targetSale = trimmed === '' ? null : Math.max(0, parseNum(trimmed));
+      } else {
+        o[field] = Math.max(0, parseNum(val));
+      }
+      saveCalcData();
+      renderCalc(false);
+    }
+
+    function updateOptionInterior(groupId, optId, key, val) {
+      const g = getActiveCalcTab()?.groups.find(x => x.id === groupId);
+      const o = g?.options.find(x => x.id === optId);
+      if (!o) return;
+      if (!o.interior) o.interior = {};
+      o.interior[key] = Math.max(0, parseNum(val));
+      saveCalcData();
+      renderCalc(false);
+    }
+
+    function updateOptionRate(groupId, optId, key, val) {
+      const g = getActiveCalcTab()?.groups.find(x => x.id === groupId);
+      const o = g?.options.find(x => x.id === optId);
+      if (!o) return;
+      if (!o.rates) o.rates = { ...DEFAULT_RATES };
+      o.rates[key] = Math.max(0, Number(val) || 0);
+      saveCalcData();
+      renderCalc(false);
+    }
+
+    function toggleOptionPanel(optId, panelKey) {
+      if (!openOptionPanels[optId]) openOptionPanels[optId] = { interior: false, rates: false };
+      openOptionPanels[optId][panelKey] = !openOptionPanels[optId][panelKey];
+      renderCalc(false);
+    }
+
+    function selectCaseFilter(id) {
+      selectedCaseFilter = id;
+      renderCalc(false);
+    }
+
+    function toggleOnlyFinal() {
+      onlyFinalMode = !onlyFinalMode;
+      renderCalc(false);
+    }
+
+    function setCalcViewMode(mode) {
+      calcViewMode = mode;
+      localStorage.setItem('auction_calc_view', mode);
+      renderCalc(false);
+    }
+
+    // 입찰가 계산기 -> 경매일지 연동
+    function sendGroupToLog(groupId) {
+      const g = getActiveCalcTab()?.groups.find(x => x.id === groupId);
+      if (!g) return;
+      const chosen = g.options.find(o => o.isFinal) || g.options[0];
+      const c = chosen ? computeOption(g, chosen) : { bidPrice: 0 };
+      const existing = g.caseNo ? logState.properties.find(p => p.caseNo && p.caseNo.trim() === g.caseNo.trim()) : null;
+
+      if (existing) {
+        existing.bidAmount = c.bidPrice;
+        logState.activePropertyId = existing.id;
+        showToast(`기존 일지 물건 '${existing.name}'의 낙찰가를 업데이트했습니다.`);
+      } else {
+        const newId = uid('prop');
         const label = g.address ? `${g.caseNo} ${g.address.split(' ').slice(-2).join(' ')}`.trim() : (g.caseNo || '신규 입찰 물건');
         logState.properties.unshift({
           id: newId,
