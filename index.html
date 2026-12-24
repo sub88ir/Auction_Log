@@ -801,6 +801,52 @@
         </div>
 
         <div class="flex items-center gap-2.5 pt-2">
+          <button type="button" id="deleteRecordBtn" onclick="deleteCurrentRecord()" class="hidden px-4 py-3.5 rounded-2xl bg-red-50 hover:bg-red-100 dark:bg-red-950/40 text-red-600 dark:text-red-400 text-sm font-extrabold">삭제</button>
+          <button type="submit" class="btn-shine flex-1 py-3.5 rounded-2xl bg-gradient-to-r from-[#3182f6] to-[#2563eb] text-white text-sm font-extrabold shadow-lg shadow-blue-500/25">저장하기</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ================= 모달 2: 물건 등록/수정 ================= -->
+  <div id="propertyModal" onclick="if(event.target===this) closePropertyModal()" class="animate-backdrop fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-black/55 backdrop-blur-sm p-0 sm:p-4">
+    <div class="animate-sheet bg-white dark:bg-[#161a22] w-full sm:max-w-md rounded-t-[32px] sm:rounded-[32px] p-6 shadow-2xl border-t sm:border border-gray-200/80 dark:border-white/10">
+      <div class="w-12 h-1.5 bg-gray-300 dark:bg-gray-700 rounded-full mx-auto mb-4 sm:hidden"></div>
+      <div class="flex items-center justify-between mb-5">
+        <h2 id="propertyModalTitle" class="text-xl font-extrabold">새 경매 물건 등록</h2>
+        <button onclick="closePropertyModal()" class="p-2 rounded-full text-gray-400 hover:bg-gray-100 dark:hover:bg-white/10">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <form onsubmit="saveProperty(event)" class="space-y-4">
+        <input type="hidden" id="propMode" value="create" />
+        <div>
+          <label class="block text-xs font-bold text-gray-500 dark:text-gray-400 mb-1.5">물건명 / 별칭</label>
+          <input type="text" id="propName" required placeholder="예: 2025타경10251 아파트 (천안)" class="w-full px-4 py-3 rounded-2xl bg-gray-100/80 dark:bg-white/5 border border-gray-200 dark:border-white/10 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#3182f6]" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-gray-500 dark:text-gray-400 mb-1.5">사건번호</label>
+            <input type="text" id="propCaseNo" placeholder="예: 2025타경10251" class="w-full px-4 py-3 rounded-2xl bg-gray-100/80 dark:bg-white/5 border border-gray-200 dark:border-white/10 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#3182f6]" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-gray-500 dark:text-gray-400 mb-1.5">진행 상태</label>
+            <select id="propStatus" class="w-full px-4 py-3 rounded-2xl bg-gray-100/80 dark:bg-white/5 border border-gray-200 dark:border-white/10 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-[#3182f6]">
+              <option value="입찰준비">입찰준비</option>
+              <option value="명도중">명도중</option>
+              <option value="수리중">수리중</option>
+              <option value="매도중">매도중</option>
+              <option value="매도완료">매도완료</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-gray-500 dark:text-gray-400 mb-1.5">낙찰가 (원)</label>
+          <input type="text" inputmode="numeric" id="propBidAmount" oninput="formatAmountInput(this)" placeholder="238,888,888" class="w-full px-4 py-3 rounded-2xl bg-gray-100/80 dark:bg-white/5 border border-gray-200 dark:border-white/10 text-sm font-extrabold tabular-nums focus:outline-none focus:ring-2 focus:ring-[#3182f6]" />
+        </div>
+
+        <div class="flex items-center gap-2.5 pt-2">
           <button type="button" id="deletePropertyBtn" onclick="deleteCurrentProperty()" class="hidden px-4 py-3.5 rounded-2xl bg-red-50 hover:bg-red-100 dark:bg-red-950/40 text-red-600 dark:text-red-400 text-sm font-extrabold">물건 삭제</button>
           <button type="submit" class="btn-shine flex-1 py-3.5 rounded-2xl bg-gradient-to-r from-[#3182f6] to-[#2563eb] text-white text-sm font-extrabold shadow-lg shadow-blue-500/25">저장</button>
         </div>
