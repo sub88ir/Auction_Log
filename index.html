@@ -474,6 +474,48 @@
             <div id="categoryBreakdown" class="space-y-3"></div>
           </div>
         </section>
+
+        <!-- 특별 지출내역 카드 (날짜 무관: 하이패스, 전기차 충전 등) -->
+        <section class="glass-panel spotlight-card rounded-3xl p-5 space-y-3.5">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2 min-w-0">
+              <div class="w-7 h-7 rounded-xl bg-rose-50 dark:bg-rose-950/50 text-rose-500 flex items-center justify-center shrink-0">
+                <i data-lucide="car" class="w-4 h-4"></i>
+              </div>
+              <div class="min-w-0">
+                <h3 class="text-xs font-extrabold text-gray-800 dark:text-gray-100 truncate">특별 지출 (날짜 무관)</h3>
+                <p class="text-[10px] text-gray-400 truncate">하이패스 · 전기차 충전 · 유류비</p>
+              </div>
+            </div>
+            <span id="specialExpenseTotalBadge" class="text-xs font-black tabular-nums text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40 px-2.5 py-1 rounded-xl shrink-0">0원</span>
+          </div>
+
+          <!-- 빠른 프리셋 칩 -->
+          <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+            <button type="button" onclick="fillSpecialPreset('하이패스비')" class="px-2.5 py-1 rounded-xl bg-gray-100 hover:bg-rose-50 hover:text-rose-600 dark:bg-white/10 dark:hover:bg-rose-950/40 text-[11px] font-bold text-gray-600 dark:text-gray-300 whitespace-nowrap">+ 하이패스</button>
+            <button type="button" onclick="fillSpecialPreset('전기차 충전')" class="px-2.5 py-1 rounded-xl bg-gray-100 hover:bg-rose-50 hover:text-rose-600 dark:bg-white/10 dark:hover:bg-rose-950/40 text-[11px] font-bold text-gray-600 dark:text-gray-300 whitespace-nowrap">+ 전기차 충전</button>
+            <button type="button" onclick="fillSpecialPreset('유류비')" class="px-2.5 py-1 rounded-xl bg-gray-100 hover:bg-rose-50 hover:text-rose-600 dark:bg-white/10 dark:hover:bg-rose-950/40 text-[11px] font-bold text-gray-600 dark:text-gray-300 whitespace-nowrap">+ 유류비</button>
+            <button type="button" onclick="fillSpecialPreset('주차비')" class="px-2.5 py-1 rounded-xl bg-gray-100 hover:bg-rose-50 hover:text-rose-600 dark:bg-white/10 dark:hover:bg-rose-950/40 text-[11px] font-bold text-gray-600 dark:text-gray-300 whitespace-nowrap">+ 주차비</button>
+          </div>
+
+          <!-- 간편 추가 폼 -->
+          <form onsubmit="addSpecialExpense(event)" class="flex items-center gap-1.5">
+            <input type="text" id="specialExpLabel" required placeholder="항목명"
+              class="flex-1 min-w-0 px-3 py-2 rounded-xl bg-gray-100/80 dark:bg-white/5 border border-gray-200/70 dark:border-white/10 text-xs font-bold focus:outline-none focus:ring-2 focus:ring-rose-500" />
+            <div class="relative w-24 shrink-0">
+              <input type="text" inputmode="numeric" id="specialExpAmount" required oninput="formatAmountInput(this)" placeholder="금액"
+                class="w-full pl-2 pr-5 py-2 rounded-xl bg-gray-100/80 dark:bg-white/5 border border-gray-200/70 dark:border-white/10 text-xs font-extrabold text-right tabular-nums focus:outline-none focus:ring-2 focus:ring-rose-500" />
+              <span class="absolute right-2 top-1/2 -translate-y-1/2 text-[10px] font-bold text-gray-400">원</span>
+            </div>
+            <button type="submit" title="특별 지출 추가"
+              class="shrink-0 w-9 h-9 rounded-xl bg-rose-500 hover:bg-rose-600 text-white flex items-center justify-center shadow-sm shadow-rose-500/25">
+              <i data-lucide="plus" class="w-4 h-4"></i>
+            </button>
+          </form>
+
+          <!-- 특별 지출 목록 -->
+          <div id="specialExpenseList" class="space-y-1.5 max-h-56 overflow-y-auto pr-0.5"></div>
+        </section>
       </aside>
 
       <!-- 우측 메인: 검색, 필터, 타임라인 스크러버, 기록 목록 -->
@@ -689,27 +731,54 @@
 
         <div>
           <label class="block text-xs font-bold text-gray-500 dark:text-gray-400 mb-1.5">내용 (핵심 요약)</label>
-          <input type="text" id="recTitle" required placeholder="예: 임차인에게 연락, 잔금 계좌에 송금" class="w-full px-4 py-3 rounded-2xl bg-gray-100/80 dark:bg-white/5 border border-gray-200 dark:border-white/10 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#3182f6]" />
+          <input type="text" id="recTitle" required placeholder="예: 입주청소, 임차인에게 연락, 잔금 계좌에 송금" class="w-full px-4 py-3 rounded-2xl bg-gray-100/80 dark:bg-white/5 border border-gray-200 dark:border-white/10 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#3182f6]" />
         </div>
 
-        <div>
-          <div class="flex items-center justify-between mb-1.5">
+        <!-- 단일 금액 / 세부 내역 나누기 입력 영역 -->
+        <div class="space-y-2">
+          <div class="flex items-center justify-between gap-2">
             <label class="text-xs font-bold text-gray-500 dark:text-gray-400">금액 (없으면 비워둠)</label>
-            <div class="flex rounded-xl bg-gray-100 dark:bg-white/10 p-1 text-xs font-bold">
-              <button type="button" id="typeExpenseBtn" onclick="setAmountSign('expense')" class="px-3 py-1 rounded-lg bg-[#3182f6] text-white">지출 (-)</button>
-              <button type="button" id="typeIncomeBtn" onclick="setAmountSign('income')" class="px-3 py-1 rounded-lg text-gray-500 dark:text-gray-300">수입 (+)</button>
+            <div class="flex items-center gap-1.5">
+              <button type="button" id="toggleMultiAmountBtn" onclick="toggleMultiAmountMode()"
+                class="px-2.5 py-1 rounded-xl text-[11px] font-extrabold bg-blue-50 hover:bg-blue-100 dark:bg-blue-950/60 dark:hover:bg-blue-950 text-[#3182f6] dark:text-blue-400 border border-blue-200/70 dark:border-blue-800/60 flex items-center gap-1">
+                <i data-lucide="list-plus" class="w-3.5 h-3.5"></i>
+                <span id="toggleMultiAmountLabel">세부 내역 나누기</span>
+              </button>
+              <div id="singleSignToggle" class="flex rounded-xl bg-gray-100 dark:bg-white/10 p-0.5 text-[11px] font-bold">
+                <button type="button" id="typeExpenseBtn" onclick="setAmountSign('expense')" class="px-2.5 py-1 rounded-lg bg-[#3182f6] text-white">지출 (-)</button>
+                <button type="button" id="typeIncomeBtn" onclick="setAmountSign('income')" class="px-2.5 py-1 rounded-lg text-gray-500 dark:text-gray-300">수입 (+)</button>
+              </div>
             </div>
           </div>
-          <div class="relative">
-            <input type="text" inputmode="numeric" id="recAmount" oninput="formatAmountInput(this)" placeholder="0" class="w-full px-4 py-3 pr-10 rounded-2xl bg-gray-100/80 dark:bg-white/5 border border-gray-200 dark:border-white/10 text-lg font-extrabold tabular-nums focus:outline-none focus:ring-2 focus:ring-[#3182f6]" />
-            <span class="absolute right-4 top-1/2 -translate-y-1/2 text-sm font-bold text-gray-400">원</span>
+
+          <!-- 단일 금액 입력 모드 -->
+          <div id="singleAmountWrap">
+            <div class="relative">
+              <input type="text" inputmode="numeric" id="recAmount" oninput="formatAmountInput(this)" placeholder="0" class="w-full px-4 py-3 pr-10 rounded-2xl bg-gray-100/80 dark:bg-white/5 border border-gray-200 dark:border-white/10 text-lg font-extrabold tabular-nums focus:outline-none focus:ring-2 focus:ring-[#3182f6]" />
+              <span class="absolute right-4 top-1/2 -translate-y-1/2 text-sm font-bold text-gray-400">원</span>
+            </div>
+            <div class="flex items-center gap-1.5 mt-2 overflow-x-auto no-scrollbar">
+              <button type="button" onclick="addQuickAmount(10000)" class="px-3 py-1.5 rounded-xl bg-gray-100 hover:bg-gray-200 dark:bg-white/10 text-xs font-bold tabular-nums">+1만</button>
+              <button type="button" onclick="addQuickAmount(100000)" class="px-3 py-1.5 rounded-xl bg-gray-100 hover:bg-gray-200 dark:bg-white/10 text-xs font-bold tabular-nums">+10만</button>
+              <button type="button" onclick="addQuickAmount(1000000)" class="px-3 py-1.5 rounded-xl bg-gray-100 hover:bg-gray-200 dark:bg-white/10 text-xs font-bold tabular-nums">+100만</button>
+              <button type="button" onclick="addQuickAmount(10000000)" class="px-3 py-1.5 rounded-xl bg-gray-100 hover:bg-gray-200 dark:bg-white/10 text-xs font-bold tabular-nums">+1,000만</button>
+              <button type="button" onclick="document.getElementById('recAmount').value=''" class="px-3 py-1.5 rounded-xl text-xs font-bold text-gray-400 hover:text-gray-600 ml-auto">초기화</button>
+            </div>
           </div>
-          <div class="flex items-center gap-1.5 mt-2 overflow-x-auto no-scrollbar">
-            <button type="button" onclick="addQuickAmount(10000)" class="px-3 py-1.5 rounded-xl bg-gray-100 hover:bg-gray-200 dark:bg-white/10 text-xs font-bold tabular-nums">+1만</button>
-            <button type="button" onclick="addQuickAmount(100000)" class="px-3 py-1.5 rounded-xl bg-gray-100 hover:bg-gray-200 dark:bg-white/10 text-xs font-bold tabular-nums">+10만</button>
-            <button type="button" onclick="addQuickAmount(1000000)" class="px-3 py-1.5 rounded-xl bg-gray-100 hover:bg-gray-200 dark:bg-white/10 text-xs font-bold tabular-nums">+100만</button>
-            <button type="button" onclick="addQuickAmount(10000000)" class="px-3 py-1.5 rounded-xl bg-gray-100 hover:bg-gray-200 dark:bg-white/10 text-xs font-bold tabular-nums">+1,000만</button>
-            <button type="button" onclick="document.getElementById('recAmount').value=''" class="px-3 py-1.5 rounded-xl text-xs font-bold text-gray-400 hover:text-gray-600 ml-auto">초기화</button>
+
+          <!-- 세부 내역 다중 입력 모드 -->
+          <div id="multiAmountWrap" class="hidden space-y-2.5 p-3.5 rounded-2xl bg-gray-50/90 dark:bg-white/5 border border-gray-200/80 dark:border-white/10">
+            <div id="subAmountRows" class="space-y-2"></div>
+            <div class="flex items-center justify-between pt-2 border-t border-gray-200/70 dark:border-white/10 gap-2">
+              <button type="button" onclick="addSubAmountRow()" class="px-3 py-1.5 rounded-xl bg-white dark:bg-[#11151e] border border-gray-200 dark:border-white/10 hover:border-[#3182f6] text-xs font-extrabold text-[#3182f6] flex items-center gap-1">
+                <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                <span>항목 추가</span>
+              </button>
+              <div class="text-right">
+                <span class="text-[11px] font-bold text-gray-400 mr-1.5">합계</span>
+                <span id="subAmountTotalText" class="text-sm font-black tabular-nums text-[#3182f6] dark:text-blue-400">0원</span>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -718,50 +787,17 @@
           <textarea id="recNote" rows="4" placeholder="- 통화 내용, 제출 서류, 후속 일정 등을 기록하세요." class="w-full px-4 py-3 rounded-2xl bg-gray-100/80 dark:bg-white/5 border border-gray-200 dark:border-white/10 text-sm leading-relaxed focus:outline-none focus:ring-2 focus:ring-[#3182f6]"></textarea>
         </div>
 
-        <div class="flex items-center gap-2.5 pt-2">
-          <button type="button" id="deleteRecordBtn" onclick="deleteCurrentRecord()" class="hidden px-5 py-3.5 rounded-2xl bg-red-50 hover:bg-red-100 dark:bg-red-950/40 text-red-600 dark:text-red-400 text-sm font-extrabold">삭제</button>
-          <button type="submit" class="btn-shine flex-1 py-3.5 rounded-2xl bg-gradient-to-r from-[#3182f6] to-[#2563eb] text-white text-sm font-extrabold shadow-lg shadow-blue-500/25">저장하기</button>
-        </div>
-      </form>
-    </div>
-  </div>
-
-  <!-- ================= 모달 2: 경매일지 물건 추가/수정 ================= -->
-  <div id="propertyModal" onclick="if(event.target===this) closePropertyModal()" class="animate-backdrop fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-black/55 backdrop-blur-sm p-0 sm:p-4">
-    <div class="animate-sheet bg-white dark:bg-[#161a22] w-full sm:max-w-md rounded-t-[32px] sm:rounded-[32px] p-6 shadow-2xl border-t sm:border border-gray-200/80 dark:border-white/10">
-      <div class="w-12 h-1.5 bg-gray-300 dark:bg-gray-700 rounded-full mx-auto mb-4 sm:hidden"></div>
-      <div class="flex items-center justify-between mb-5">
-        <h2 id="propertyModalTitle" class="text-xl font-extrabold">새 경매 물건 등록</h2>
-        <button onclick="closePropertyModal()" class="p-2 rounded-full text-gray-400 hover:bg-gray-100 dark:hover:bg-white/10">
-          <i data-lucide="x" class="w-5 h-5"></i>
-        </button>
-      </div>
-
-      <form onsubmit="saveProperty(event)" class="space-y-4">
-        <input type="hidden" id="propMode" value="create" />
-        <div>
-          <label class="block text-xs font-bold text-gray-500 dark:text-gray-400 mb-1.5">물건명 / 별칭</label>
-          <input type="text" id="propName" required placeholder="예: 2025타경10251 아파트 (천안)" class="w-full px-4 py-3 rounded-2xl bg-gray-100/80 dark:bg-white/5 border border-gray-200 dark:border-white/10 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#3182f6]" />
-        </div>
-        <div class="grid grid-cols-2 gap-3">
-          <div>
-            <label class="block text-xs font-bold text-gray-500 dark:text-gray-400 mb-1.5">사건번호</label>
-            <input type="text" id="propCaseNo" placeholder="2025타경10251" class="w-full px-4 py-3 rounded-2xl bg-gray-100/80 dark:bg-white/5 border border-gray-200 dark:border-white/10 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#3182f6]" />
+        <!-- 비고 사진 첨부 영역 -->
+        <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <label class="text-xs font-bold text-gray-500 dark:text-gray-400">첨부 사진 <span class="font-normal text-[11px] text-gray-400">(자동 압축 저장)</span></label>
+            <label class="px-3 py-1.5 rounded-xl bg-gray-100 hover:bg-blue-50 hover:text-[#3182f6] dark:bg-white/10 dark:hover:bg-blue-950/50 text-xs font-extrabold text-gray-700 dark:text-gray-200 cursor-pointer flex items-center gap-1.5 transition">
+              <i data-lucide="image-plus" class="w-3.5 h-3.5"></i>
+              <span>사진 추가</span>
+              <input type="file" id="recPhotoInput" accept="image/*" multiple onchange="handlePhotoFilesSelected(event)" class="hidden" />
+            </label>
           </div>
-          <div>
-            <label class="block text-xs font-bold text-gray-500 dark:text-gray-400 mb-1.5">진행 상태</label>
-            <select id="propStatus" class="w-full px-4 py-3 rounded-2xl bg-gray-100/80 dark:bg-white/5 border border-gray-200 dark:border-white/10 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-[#3182f6]">
-              <option value="입찰준비">입찰준비</option>
-              <option value="명도중">명도중</option>
-              <option value="수리중">수리중</option>
-              <option value="매도중">매도중</option>
-              <option value="매도완료">매도완료</option>
-            </select>
-          </div>
-        </div>
-        <div>
-          <label class="block text-xs font-bold text-gray-500 dark:text-gray-400 mb-1.5">낙찰가 / 확정 입찰가 (원)</label>
-          <input type="text" inputmode="numeric" id="propBidAmount" oninput="formatAmountInput(this)" placeholder="238,888,888" class="w-full px-4 py-3 rounded-2xl bg-gray-100/80 dark:bg-white/5 border border-gray-200 dark:border-white/10 text-base font-extrabold tabular-nums focus:outline-none focus:ring-2 focus:ring-[#3182f6]" />
+          <div id="recPhotoPreviewGrid" class="hidden grid grid-cols-3 sm:grid-cols-4 gap-2"></div>
         </div>
 
         <div class="flex items-center gap-2.5 pt-2">
@@ -873,6 +909,29 @@
         <button id="cdCancelBtn" type="button" class="px-4 py-2.5 rounded-2xl bg-gray-100 dark:bg-white/10 text-gray-700 dark:text-gray-200 text-xs font-extrabold">취소</button>
         <button id="cdConfirmBtn" type="button" class="btn-shine px-5 py-2.5 rounded-2xl bg-[#3182f6] text-white text-xs font-extrabold">확인</button>
       </div>
+    </div>
+  </div>
+
+  <!-- ================= 모달 5: 첨부 사진 확대 라이트박스 ================= -->
+  <div id="photoLightboxModal" onclick="if(event.target===this) closePhotoLightbox()" class="animate-backdrop fixed inset-0 z-[90] hidden flex-col items-center justify-center bg-black/90 backdrop-blur-md p-4">
+    <div class="w-full max-w-4xl flex items-center justify-between text-white mb-3 px-1">
+      <div class="flex items-center gap-2 min-w-0">
+        <span id="lightboxCounter" class="text-xs font-extrabold px-2.5 py-1 rounded-full bg-white/15 tabular-nums">1 / 1</span>
+        <span id="lightboxCaption" class="text-xs font-semibold text-gray-300 truncate"></span>
+      </div>
+      <button type="button" onclick="closePhotoLightbox()" class="p-2 rounded-full bg-white/15 hover:bg-white/25 text-white">
+        <i data-lucide="x" class="w-5 h-5"></i>
+      </button>
+    </div>
+
+    <div class="relative w-full max-w-4xl flex-1 flex items-center justify-center min-h-0">
+      <button type="button" id="lightboxPrevBtn" onclick="stepLightbox(-1)" class="hidden absolute left-2 z-10 p-3 rounded-full bg-black/50 hover:bg-black/75 text-white border border-white/15">
+        <i data-lucide="chevron-left" class="w-6 h-6"></i>
+      </button>
+      <img id="lightboxImg" src="" alt="첨부 사진 확대" class="max-w-full max-h-[80vh] rounded-2xl object-contain shadow-2xl select-none" />
+      <button type="button" id="lightboxNextBtn" onclick="stepLightbox(1)" class="hidden absolute right-2 z-10 p-3 rounded-full bg-black/50 hover:bg-black/75 text-white border border-white/15">
+        <i data-lucide="chevron-right" class="w-6 h-6"></i>
+      </button>
     </div>
   </div>
 
@@ -1272,6 +1331,7 @@
       '법무/등기': 'bg-purple-500',
       '서류/행정': 'bg-slate-500',
       '수리/인테리어': 'bg-orange-500',
+      '특별지출': 'bg-rose-500',
       '기타': 'bg-gray-400'
     };
 
@@ -1300,7 +1360,8 @@
         { id: 'r10', propertyId: 'prop_2025_10251', date: '2026-02-05', category: '입찰/잔금', title: '잔금 계좌에 대출금 송금', amount: -175000000, note: '' },
         { id: 'r11', propertyId: 'prop_2025_10251', date: '2026-02-25', category: '명도/임차인', title: '임차인 이사 일정 합의 및 인도명령 결정', amount: 0, note: '3월 8일자 이사 예정 연락 수신' },
         { id: 'r12', propertyId: 'prop_2025_10251', date: '2026-03-05', category: '대출/이자', title: '대출 이자 납부', amount: -577260, note: '' }
-      ]
+      ],
+      specialExpenses: []
     };
 
     let selectedCategory = '전체';
@@ -1310,6 +1371,11 @@
     let sortOrder = 'desc';
     let viewMode = 'timeline';
     let amountSign = 'expense';
+    let isMultiAmountMode = false;
+    let draftSubItems = [];
+    let draftPhotos = [];
+    let lightboxPhotos = [];
+    let lightboxIndex = 0;
 
     let selectedDateFilter = null;
     let scrubberMinDate = null;
@@ -1334,16 +1400,49 @@
       const validPropIds = new Set(properties.map(p => p.id));
       const fallbackPropId = properties[0].id;
       const records = Array.isArray(raw.records)
-        ? raw.records.map(r => ({
-            ...r,
-            id: r?.id || uid('rec'),
-            propertyId: validPropIds.has(r?.propertyId) ? r.propertyId : fallbackPropId,
-            date: r?.date || new Date().toISOString().slice(0, 10),
-            category: r?.category || '기타',
-            title: r?.title || '(제목 없음)',
-            amount: Number(r?.amount) || 0,
-            note: r?.note ?? ''
-          }))
+        ? raw.records.map(r => {
+            const rawItems = Array.isArray(r?.items)
+              ? r.items
+                  .map(it => ({
+                    id: it?.id || uid('sub'),
+                    label: String(it?.label ?? '').trim(),
+                    amount: Number(it?.amount) || 0
+                  }))
+                  .filter(it => it.label !== '' || it.amount !== 0)
+              : [];
+            const computedAmount = rawItems.length > 0
+              ? rawItems.reduce((sum, it) => sum + it.amount, 0)
+              : (Number(r?.amount) || 0);
+            return {
+              ...r,
+              id: r?.id || uid('rec'),
+              propertyId: validPropIds.has(r?.propertyId) ? r.propertyId : fallbackPropId,
+              date: r?.date || new Date().toISOString().slice(0, 10),
+              category: r?.category || '기타',
+              title: r?.title || '(제목 없음)',
+              amount: computedAmount,
+              items: rawItems,
+              photos: Array.isArray(r?.photos)
+                ? r.photos.filter(ph => ph && typeof ph.dataUrl === 'string').map(ph => ({
+                    id: ph.id || uid('ph'),
+                    name: String(ph.name || '사진'),
+                    dataUrl: ph.dataUrl
+                  }))
+                : [],
+              note: r?.note ?? ''
+            };
+          })
+        : [];
+      const specialExpenses = Array.isArray(raw.specialExpenses)
+        ? raw.specialExpenses
+            .map(se => ({
+              ...se,
+              id: se?.id || uid('sp'),
+              propertyId: validPropIds.has(se?.propertyId) ? se.propertyId : fallbackPropId,
+              label: String(se?.label || '특별 지출').trim(),
+              amount: Math.abs(Number(se?.amount) || 0)
+            }))
+            .filter(se => se.label !== '' || se.amount > 0)
         : [];
       const activePropertyId = validPropIds.has(raw.activePropertyId) ? raw.activePropertyId : fallbackPropId;
       return {
@@ -1351,7 +1450,8 @@
         schemaVersion: SCHEMA_VERSION,
         activePropertyId,
         properties,
-        records
+        records,
+        specialExpenses
       };
     }
 
@@ -1367,7 +1467,12 @@
 
     function saveLogData(skipAutoSync = false) {
       logState.schemaVersion = SCHEMA_VERSION;
-      localStorage.setItem(LOG_STORAGE_KEY, JSON.stringify(logState));
+      try {
+        localStorage.setItem(LOG_STORAGE_KEY, JSON.stringify(logState));
+      } catch (err) {
+        console.error('로컬 저장 용량 초과:', err);
+        showToast('브라우저 저장 용량이 가득 찼습니다. 불필요한 사진을 줄이거나 클라우드에 백업해 주세요.');
+      }
       if (!skipAutoSync) triggerAutoPushIfEnabled();
     }
 
@@ -1379,9 +1484,14 @@
       return logState.records.filter(r => r.propertyId === propId);
     }
 
+    function getPropertySpecialExpenses(propId) {
+      return (logState.specialExpenses || []).filter(se => se.propertyId === propId);
+    }
+
     function renderLogAll() {
       renderPropertySelector();
       renderSummary();
+      renderSpecialExpenses();
       renderCategoryChips();
       renderRecords();
       updateSyncUI();
@@ -1421,10 +1531,11 @@
         if (propertySearchQuery) {
           const propText = `${p.name} ${p.caseNo || ''} ${p.status || ''}`.toLowerCase();
           if (propText.includes(propertySearchQuery)) return true;
-          return logState.records.some(r =>
-            r.propertyId === p.id &&
-            (`${r.title} ${r.note || ''}`.toLowerCase().includes(propertySearchQuery))
-          );
+          return logState.records.some(r => {
+            if (r.propertyId !== p.id) return false;
+            const subText = Array.isArray(r.items) ? r.items.map(it => it.label).join(' ') : '';
+            return `${r.title} ${r.note || ''} ${subText}`.toLowerCase().includes(propertySearchQuery);
+          });
         }
         return true;
       });
@@ -1501,20 +1612,42 @@
     function renderSummary() {
       const prop = getCurrentProperty();
       const records = prop ? getPropertyRecords(prop.id) : [];
+      const specialList = prop ? getPropertySpecialExpenses(prop.id) : [];
 
       let totalExpense = 0;
       let totalIncome = 0;
       const catExpenseMap = {};
 
       records.forEach(r => {
-        const amt = Number(r.amount) || 0;
-        if (amt < 0) {
-          const abs = Math.abs(amt);
-          totalExpense += abs;
-          const cat = r.category || '기타';
-          catExpenseMap[cat] = (catExpenseMap[cat] || 0) + abs;
-        } else if (amt > 0) {
-          totalIncome += amt;
+        const cat = r.category || '기타';
+        if (Array.isArray(r.items) && r.items.length > 0) {
+          r.items.forEach(it => {
+            const amt = Number(it.amount) || 0;
+            if (amt < 0) {
+              const abs = Math.abs(amt);
+              totalExpense += abs;
+              catExpenseMap[cat] = (catExpenseMap[cat] || 0) + abs;
+            } else if (amt > 0) {
+              totalIncome += amt;
+            }
+          });
+        } else {
+          const amt = Number(r.amount) || 0;
+          if (amt < 0) {
+            const abs = Math.abs(amt);
+            totalExpense += abs;
+            catExpenseMap[cat] = (catExpenseMap[cat] || 0) + abs;
+          } else if (amt > 0) {
+            totalIncome += amt;
+          }
+        }
+      });
+
+      specialList.forEach(se => {
+        const amt = Math.abs(Number(se.amount) || 0);
+        if (amt > 0) {
+          totalExpense += amt;
+          catExpenseMap['특별지출'] = (catExpenseMap['특별지출'] || 0) + amt;
         }
       });
 
@@ -1546,6 +1679,108 @@
             </div>
           </div>`;
       }).join('');
+    }
+
+    // 특별 지출 (날짜 무관) 렌더링 및 CRUD
+    function renderSpecialExpenses() {
+      const prop = getCurrentProperty();
+      const list = prop ? getPropertySpecialExpenses(prop.id) : [];
+      const total = list.reduce((sum, it) => sum + (Math.abs(Number(it.amount)) || 0), 0);
+      const badge = document.getElementById('specialExpenseTotalBadge');
+      const wrap = document.getElementById('specialExpenseList');
+      if (badge) badge.textContent = total > 0 ? `-${formatNumber(total)}원` : '0원';
+      if (!wrap) return;
+
+      if (list.length === 0) {
+        wrap.innerHTML = `<p class="text-[11px] text-gray-400 text-center py-2.5">하이패스비, 전기차 충전비 등 날짜 무관 지출을 기록해 보세요.</p>`;
+        return;
+      }
+
+      wrap.innerHTML = list.map(se => `
+        <div class="group flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-gray-100/75 dark:bg-white/5 border border-transparent hover:border-rose-200 dark:hover:border-rose-800/50 transition">
+          <button type="button" onclick="editSpecialExpense('${se.id}')" class="flex-1 min-w-0 text-left flex items-center justify-between gap-2">
+            <span class="text-xs font-bold text-gray-800 dark:text-gray-200 truncate group-hover:text-rose-600 dark:group-hover:text-rose-400">${escapeHTML(se.label)}</span>
+            <span class="text-xs font-extrabold tabular-nums text-rose-600 dark:text-rose-400 whitespace-nowrap">-${formatNumber(se.amount)}원</span>
+          </button>
+          <button type="button" onclick="deleteSpecialExpense('${se.id}')" title="삭제" class="shrink-0 p-1 rounded-lg text-gray-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/40">
+            <i data-lucide="x" class="w-3.5 h-3.5"></i>
+          </button>
+        </div>`).join('');
+      refreshIcons();
+    }
+
+    function fillSpecialPreset(label) {
+      const labelInput = document.getElementById('specialExpLabel');
+      const amtInput = document.getElementById('specialExpAmount');
+      if (labelInput) labelInput.value = label;
+      if (amtInput) amtInput.focus();
+    }
+
+    function addSpecialExpense(e) {
+      e.preventDefault();
+      const prop = getCurrentProperty();
+      if (!prop) return;
+      const labelInput = document.getElementById('specialExpLabel');
+      const amtInput = document.getElementById('specialExpAmount');
+      const label = (labelInput.value || '').trim();
+      const amount = Math.abs(Number((amtInput.value || '').replace(/[^0-9]/g, '')) || 0);
+      if (!label || amount <= 0) {
+        showToast('항목명과 금액을 입력해 주세요.');
+        return;
+      }
+      if (!Array.isArray(logState.specialExpenses)) logState.specialExpenses = [];
+      logState.specialExpenses.unshift({
+        id: uid('sp'),
+        propertyId: prop.id,
+        label,
+        amount
+      });
+      labelInput.value = '';
+      amtInput.value = '';
+      saveLogData();
+      renderSummary();
+      renderSpecialExpenses();
+      showToast(`특별 지출 '${label}' (-${formatNumber(amount)}원)이 추가되었습니다.`);
+    }
+
+    async function editSpecialExpense(id) {
+      const item = (logState.specialExpenses || []).find(se => se.id === id);
+      if (!item) return;
+      const nextVal = await showCustomDialog({
+        title: `'${item.label}' 금액 수정`,
+        message: '변경할 금액(숫자)을 입력하세요.',
+        mode: 'prompt',
+        defaultValue: String(item.amount),
+        placeholder: '예: 15000'
+      });
+      if (nextVal === null) return;
+      const parsed = Math.abs(Number(String(nextVal).replace(/[^0-9]/g, '')) || 0);
+      if (parsed <= 0) {
+        showToast('0보다 큰 금액을 입력해 주세요.');
+        return;
+      }
+      item.amount = parsed;
+      saveLogData();
+      renderSummary();
+      renderSpecialExpenses();
+      showToast('특별 지출 금액이 수정되었습니다.');
+    }
+
+    async function deleteSpecialExpense(id) {
+      const item = (logState.specialExpenses || []).find(se => se.id === id);
+      if (!item) return;
+      const ok = await showCustomDialog({
+        title: '특별 지출 삭제',
+        message: `'${item.label}' (-${formatNumber(item.amount)}원) 항목을 삭제하시겠습니까?`,
+        mode: 'confirm',
+        confirmText: '삭제'
+      });
+      if (!ok) return;
+      logState.specialExpenses = (logState.specialExpenses || []).filter(se => se.id !== id);
+      saveLogData();
+      renderSummary();
+      renderSpecialExpenses();
+      showToast('특별 지출 항목이 삭제되었습니다.');
     }
 
     function renderCategoryChips() {
@@ -1749,13 +1984,22 @@
 
       let baseList = prop ? getPropertyRecords(prop.id) : [];
       if (selectedCategory !== '전체') baseList = baseList.filter(r => r.category === selectedCategory);
-      if (onlyWithAmount) baseList = baseList.filter(r => Number(r.amount) !== 0);
-      if (keyword) {
+      if (onlyWithAmount) {
         baseList = baseList.filter(r =>
-          (r.title && r.title.toLowerCase().includes(keyword)) ||
-          (r.note && r.note.toLowerCase().includes(keyword)) ||
-          (r.date && r.date.includes(keyword))
+          Number(r.amount) !== 0 ||
+          (Array.isArray(r.items) && r.items.some(it => Number(it.amount) !== 0))
         );
+      }
+      if (keyword) {
+        baseList = baseList.filter(r => {
+          const subText = Array.isArray(r.items) ? r.items.map(it => it.label).join(' ').toLowerCase() : '';
+          return (
+            (r.title && r.title.toLowerCase().includes(keyword)) ||
+            (r.note && r.note.toLowerCase().includes(keyword)) ||
+            (r.date && r.date.includes(keyword)) ||
+            subText.includes(keyword)
+          );
+        });
       }
 
       renderDateScrubber(baseList);
@@ -1793,17 +2037,49 @@
 
       let cardIdx = 0;
       container.innerHTML = Object.entries(groups).map(([ym, items]) => {
-        const monthExpense = items.reduce((acc, cur) => cur.amount < 0 ? acc + Math.abs(cur.amount) : acc, 0);
+        const monthExpense = items.reduce((acc, cur) => {
+          if (Array.isArray(cur.items) && cur.items.length > 0) {
+            return acc + cur.items.reduce((s, it) => (Number(it.amount) < 0 ? s + Math.abs(Number(it.amount)) : s), 0);
+          }
+          return cur.amount < 0 ? acc + Math.abs(cur.amount) : acc;
+        }, 0);
         const cardsHTML = items.map(item => {
           const delay = Math.min(cardIdx++ * 25, 240);
           const amt = Number(item.amount) || 0;
           const badgeClass = CATEGORY_COLORS[item.category] || CATEGORY_COLORS['기타'];
+          const subItems = Array.isArray(item.items) ? item.items : [];
           let amountHTML = '';
           if (amt < 0) amountHTML = `<span class="text-base font-extrabold text-[#3182f6] dark:text-blue-400 tabular-nums whitespace-nowrap">-${formatNumber(Math.abs(amt))}원</span>`;
           else if (amt > 0) amountHTML = `<span class="text-base font-extrabold text-emerald-600 dark:text-emerald-400 tabular-nums whitespace-nowrap">+${formatNumber(amt)}원</span>`;
 
+          const subItemsHTML = subItems.length > 0
+            ? `<div class="mt-3 pt-2.5 border-t border-gray-200/60 dark:border-white/10 space-y-1.5">
+                ${subItems.map(si => {
+                  const sAmt = Number(si.amount) || 0;
+                  const sColor = sAmt < 0 ? 'text-[#3182f6] dark:text-blue-400' : (sAmt > 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-gray-400');
+                  const sText = sAmt < 0 ? `-${formatNumber(Math.abs(sAmt))}원` : (sAmt > 0 ? `+${formatNumber(sAmt)}원` : '0원');
+                  return `
+                    <div class="flex items-center justify-between gap-2 text-xs px-2.5 py-1.5 rounded-xl bg-gray-100/70 dark:bg-white/5">
+                      <span class="font-bold text-gray-700 dark:text-gray-200 truncate">${escapeHTML(si.label || '세부 항목')}</span>
+                      <span class="font-extrabold tabular-nums whitespace-nowrap ${sColor}">${sText}</span>
+                    </div>`;
+                }).join('')}
+              </div>`
+            : '';
+
           const noteHTML = item.note
             ? `<div class="mt-3 pt-3 border-t border-gray-200/60 dark:border-white/10 text-xs sm:text-[13px] text-gray-600 dark:text-gray-300 leading-relaxed whitespace-pre-line break-words">${escapeHTML(item.note)}</div>`
+            : '';
+
+          const photos = Array.isArray(item.photos) ? item.photos : [];
+          const photosHTML = photos.length > 0
+            ? `<div class="mt-3 pt-2.5 border-t border-gray-200/60 dark:border-white/10 flex flex-wrap gap-2">
+                ${photos.map((ph, pIdx) => `
+                  <button type="button" onclick="event.stopPropagation(); openRecordPhotoLightbox('${item.id}', ${pIdx})" title="클릭하여 확대 보기"
+                    class="group/ph relative w-16 h-16 sm:w-20 sm:h-20 rounded-2xl overflow-hidden border border-gray-200/80 dark:border-white/15 bg-gray-100 dark:bg-white/5 shrink-0 focus:outline-none focus:ring-2 focus:ring-[#3182f6]">
+                    <img src="${ph.dataUrl}" alt="${escapeHTML(ph.name || '첨부 사진')}" class="w-full h-full object-cover transition-transform duration-300 group-hover/ph:scale-110" loading="lazy" />
+                  </button>`).join('')}
+              </div>`
             : '';
 
           return `
@@ -1815,12 +2091,16 @@
                     <button type="button" onclick="event.stopPropagation(); jumpToDateFilter('${item.date}')" title="이 날짜만 보기"
                       class="text-xs font-extrabold text-gray-400 hover:text-[#3182f6] tabular-nums">${formatDateKorean(item.date)}</button>
                     <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-lg border ${badgeClass}">${escapeHTML(item.category || '기타')}</span>
+                    ${subItems.length > 0 ? `<span class="text-[10px] font-extrabold px-2 py-0.5 rounded-lg bg-blue-50 dark:bg-blue-950/50 text-[#3182f6] dark:text-blue-400">세부 ${subItems.length}건</span>` : ''}
+                    ${photos.length > 0 ? `<span class="text-[10px] font-extrabold px-2 py-0.5 rounded-lg bg-purple-50 dark:bg-purple-950/50 text-purple-600 dark:text-purple-400">사진 ${photos.length}</span>` : ''}
                   </div>
                   <h3 class="text-base font-extrabold text-gray-900 dark:text-white leading-snug break-words group-hover:text-[#3182f6] transition">${escapeHTML(item.title)}</h3>
                 </div>
                 ${amountHTML ? `<div class="shrink-0 pt-0.5">${amountHTML}</div>` : ''}
               </div>
+              ${subItemsHTML}
               ${noteHTML}
+              ${photosHTML}
             </article>`;
         }).join('');
 
@@ -1844,22 +2124,285 @@
       tbody.innerHTML = list.map(item => {
         const amt = Number(item.amount) || 0;
         const badgeClass = CATEGORY_COLORS[item.category] || CATEGORY_COLORS['기타'];
+        const subItems = Array.isArray(item.items) ? item.items : [];
         let amtText = '-';
         let amtColor = 'text-gray-300 dark:text-gray-600';
         if (amt < 0) { amtText = `-${formatNumber(Math.abs(amt))}`; amtColor = 'text-[#3182f6] dark:text-blue-400 font-extrabold'; }
         else if (amt > 0) { amtText = `+${formatNumber(amt)}`; amtColor = 'text-emerald-600 dark:text-emerald-400 font-extrabold'; }
+        const subBadgeHtml = subItems.length > 0
+          ? `<div class="mt-1 space-y-0.5">${subItems.map(si => {
+              const sAmt = Number(si.amount) || 0;
+              const sStr = sAmt < 0 ? `-${formatNumber(Math.abs(sAmt))}` : `+${formatNumber(sAmt)}`;
+              return `<div class="text-[11px] text-gray-500 dark:text-gray-400 font-medium">· ${escapeHTML(si.label || '항목')}: <span class="tabular-nums font-bold">${sStr}원</span></div>`;
+            }).join('')}</div>`
+          : '';
+        const photos = Array.isArray(item.photos) ? item.photos : [];
+        const tablePhotosHtml = photos.length > 0
+          ? `<div class="mt-1.5 flex flex-wrap gap-1.5">${photos.map((ph, pIdx) => `
+              <button type="button" onclick="event.stopPropagation(); openRecordPhotoLightbox('${item.id}', ${pIdx})" title="클릭하여 확대 보기"
+                class="w-10 h-10 rounded-lg overflow-hidden border border-gray-200 dark:border-white/15 shrink-0">
+                <img src="${ph.dataUrl}" alt="${escapeHTML(ph.name || '첨부 사진')}" class="w-full h-full object-cover" loading="lazy" />
+              </button>`).join('')}</div>`
+          : '';
         return `
           <tr onclick="openRecordModal('${item.id}')" class="hover:bg-blue-50/40 dark:hover:bg-blue-950/20 cursor-pointer transition">
             <td class="py-3.5 px-4 text-xs font-bold text-gray-500 dark:text-gray-400 tabular-nums whitespace-nowrap align-top">
               <button type="button" onclick="event.stopPropagation(); jumpToDateFilter('${item.date}')" class="hover:text-[#3182f6]">${formatDateKorean(item.date)}</button>
             </td>
             <td class="py-3.5 px-4 whitespace-nowrap align-top"><span class="text-[11px] font-bold px-2.5 py-0.5 rounded-lg border ${badgeClass}">${escapeHTML(item.category || '기타')}</span></td>
-            <td class="py-3.5 px-4 font-bold text-gray-900 dark:text-white align-top">${escapeHTML(item.title)}</td>
+            <td class="py-3.5 px-4 font-bold text-gray-900 dark:text-white align-top">${escapeHTML(item.title)}${subBadgeHtml}</td>
             <td class="py-3.5 px-4 text-right tabular-nums whitespace-nowrap align-top ${amtColor}">${amtText}</td>
-            <td class="py-3.5 px-4 text-xs text-gray-600 dark:text-gray-300 whitespace-pre-line leading-relaxed align-top">${escapeHTML(item.note || '')}</td>
+            <td class="py-3.5 px-4 text-xs text-gray-600 dark:text-gray-300 whitespace-pre-line leading-relaxed align-top">${escapeHTML(item.note || '')}${tablePhotosHtml}</td>
             <td class="py-3.5 px-4 text-center whitespace-nowrap align-top"><span class="text-xs font-bold text-gray-400 hover:text-[#3182f6]">수정</span></td>
           </tr>`;
       }).join('');
+    }
+
+    // 첨부 사진 압축 · 미리보기 · 라이트박스 확대 뷰어
+    function compressImageFile(file, maxDim = 1080, quality = 0.72) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          const img = new Image();
+          img.onload = () => {
+            let { width, height } = img;
+            if (width > maxDim || height > maxDim) {
+              if (width >= height) {
+                height = Math.round((height * maxDim) / width);
+                width = maxDim;
+              } else {
+                width = Math.round((width * maxDim) / height);
+                height = maxDim;
+              }
+            }
+            const canvas = document.createElement('canvas');
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, width, height);
+            resolve({
+              id: uid('ph'),
+              name: file.name || '첨부 사진',
+              dataUrl: canvas.toDataURL('image/jpeg', quality)
+            });
+          };
+          img.onerror = () => reject(new Error('이미지를 불러올 수 없습니다.'));
+          img.src = ev.target.result;
+        };
+        reader.onerror = () => reject(new Error('파일을 읽을 수 없습니다.'));
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function handlePhotoFilesSelected(e) {
+      const files = Array.from(e.target.files || []);
+      if (files.length === 0) return;
+      showToast(`사진 ${files.length}장 압축 중...`);
+      for (const file of files) {
+        if (!file.type.startsWith('image/')) continue;
+        try {
+          const compressed = await compressImageFile(file);
+          draftPhotos.push(compressed);
+        } catch (err) {
+          console.error(err);
+        }
+      }
+      e.target.value = '';
+      renderDraftPhotos();
+      showToast('사진이 첨부되었습니다.');
+    }
+
+    function removeDraftPhoto(photoId) {
+      draftPhotos = draftPhotos.filter(p => p.id !== photoId);
+      renderDraftPhotos();
+    }
+
+    function renderDraftPhotos() {
+      const grid = document.getElementById('recPhotoPreviewGrid');
+      if (!grid) return;
+      if (draftPhotos.length === 0) {
+        grid.classList.add('hidden');
+        grid.innerHTML = '';
+        return;
+      }
+      grid.classList.remove('hidden');
+      grid.innerHTML = draftPhotos.map((ph, idx) => `
+        <div class="relative group aspect-square rounded-2xl overflow-hidden border border-gray-200 dark:border-white/15 bg-gray-100 dark:bg-white/5">
+          <img src="${ph.dataUrl}" alt="${escapeHTML(ph.name)}" onclick="openPhotoLightbox(draftPhotos, ${idx})" class="w-full h-full object-cover cursor-zoom-in" />
+          <button type="button" onclick="removeDraftPhoto('${ph.id}')" title="사진 삭제"
+            class="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-black/70 hover:bg-red-600 text-white flex items-center justify-center shadow">
+            <i data-lucide="x" class="w-3.5 h-3.5"></i>
+          </button>
+        </div>`).join('');
+      refreshIcons();
+    }
+
+    function openRecordPhotoLightbox(recordId, startIdx = 0) {
+      const rec = logState.records.find(r => r.id === recordId);
+      if (!rec || !Array.isArray(rec.photos) || rec.photos.length === 0) return;
+      openPhotoLightbox(rec.photos, startIdx);
+    }
+
+    function openPhotoLightbox(photos, startIdx = 0) {
+      if (!Array.isArray(photos) || photos.length === 0) return;
+      lightboxPhotos = photos;
+      lightboxIndex = Math.max(0, Math.min(startIdx, photos.length - 1));
+      updateLightboxView();
+      const modal = document.getElementById('photoLightboxModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      refreshIcons();
+    }
+
+    function updateLightboxView() {
+      const ph = lightboxPhotos[lightboxIndex];
+      if (!ph) return;
+      document.getElementById('lightboxImg').src = ph.dataUrl;
+      document.getElementById('lightboxCounter').textContent = `${lightboxIndex + 1} / ${lightboxPhotos.length}`;
+      document.getElementById('lightboxCaption').textContent = ph.name || '';
+      const hasMulti = lightboxPhotos.length > 1;
+      document.getElementById('lightboxPrevBtn').classList.toggle('hidden', !hasMulti);
+      document.getElementById('lightboxNextBtn').classList.toggle('hidden', !hasMulti);
+    }
+
+    function stepLightbox(delta) {
+      if (lightboxPhotos.length <= 1) return;
+      lightboxIndex = (lightboxIndex + delta + lightboxPhotos.length) % lightboxPhotos.length;
+      updateLightboxView();
+    }
+
+    function closePhotoLightbox() {
+      const modal = document.getElementById('photoLightboxModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      document.getElementById('lightboxImg').src = '';
+    }
+
+    // 세부 내역 다중 입력 UI 제어 함수
+    function setMultiAmountUI(enabled) {
+      isMultiAmountMode = enabled;
+      document.getElementById('singleAmountWrap').classList.toggle('hidden', enabled);
+      document.getElementById('singleSignToggle').classList.toggle('hidden', enabled);
+      document.getElementById('multiAmountWrap').classList.toggle('hidden', !enabled);
+      document.getElementById('toggleMultiAmountLabel').textContent = enabled ? '단일 금액으로 전환' : '세부 내역 나누기';
+      if (enabled) {
+        renderSubAmountRows();
+      }
+      refreshIcons();
+    }
+
+    function toggleMultiAmountMode() {
+      if (!isMultiAmountMode) {
+        const rawAmt = Number(document.getElementById('recAmount').value.replace(/[^0-9]/g, '')) || 0;
+        draftSubItems = [];
+        if (rawAmt > 0) {
+          draftSubItems.push({ id: uid('sub'), label: '', sign: amountSign, amount: rawAmt });
+        }
+        draftSubItems.push({ id: uid('sub'), label: '', sign: 'expense', amount: 0 });
+        if (draftSubItems.length < 2) {
+          draftSubItems.push({ id: uid('sub'), label: '', sign: 'expense', amount: 0 });
+        }
+        setMultiAmountUI(true);
+      } else {
+        const total = draftSubItems.reduce((sum, it) => sum + (it.sign === 'expense' ? -(Number(it.amount) || 0) : (Number(it.amount) || 0)), 0);
+        if (total > 0) {
+          setAmountSign('income');
+          document.getElementById('recAmount').value = formatNumber(total);
+        } else if (total < 0) {
+          setAmountSign('expense');
+          document.getElementById('recAmount').value = formatNumber(Math.abs(total));
+        } else {
+          setAmountSign('expense');
+          document.getElementById('recAmount').value = '';
+        }
+        draftSubItems = [];
+        setMultiAmountUI(false);
+      }
+    }
+
+    function addSubAmountRow(label = '', sign = 'expense', amount = 0) {
+      draftSubItems.push({ id: uid('sub'), label, sign, amount });
+      renderSubAmountRows();
+      const rows = document.querySelectorAll('#subAmountRows input[data-sub-label]');
+      if (rows.length > 0) rows[rows.length - 1].focus();
+    }
+
+    function removeSubAmountRow(subId) {
+      draftSubItems = draftSubItems.filter(it => it.id !== subId);
+      if (draftSubItems.length === 0) {
+        setMultiAmountUI(false);
+        return;
+      }
+      renderSubAmountRows();
+    }
+
+    function toggleSubItemSign(subId) {
+      const target = draftSubItems.find(it => it.id === subId);
+      if (!target) return;
+      target.sign = target.sign === 'expense' ? 'income' : 'expense';
+      renderSubAmountRows();
+    }
+
+    function updateSubItemLabel(subId, val) {
+      const target = draftSubItems.find(it => it.id === subId);
+      if (target) target.label = val;
+    }
+
+    function updateSubItemAmount(subId, inputEl) {
+      const raw = inputEl.value.replace(/[^0-9]/g, '');
+      const num = raw ? Number(raw) : 0;
+      inputEl.value = num ? num.toLocaleString('ko-KR') : '';
+      const target = draftSubItems.find(it => it.id === subId);
+      if (target) target.amount = num;
+      updateSubAmountSummary();
+    }
+
+    function updateSubAmountSummary() {
+      const total = draftSubItems.reduce((sum, it) => {
+        const val = Number(it.amount) || 0;
+        return sum + (it.sign === 'expense' ? -val : val);
+      }, 0);
+      const el = document.getElementById('subAmountTotalText');
+      if (!el) return;
+      if (total < 0) {
+        el.textContent = `-${formatNumber(Math.abs(total))}원`;
+        el.className = 'text-sm font-black tabular-nums text-[#3182f6] dark:text-blue-400';
+      } else if (total > 0) {
+        el.textContent = `+${formatNumber(total)}원`;
+        el.className = 'text-sm font-black tabular-nums text-emerald-600 dark:text-emerald-400';
+      } else {
+        el.textContent = '0원';
+        el.className = 'text-sm font-black tabular-nums text-gray-400';
+      }
+    }
+
+    function renderSubAmountRows() {
+      const wrap = document.getElementById('subAmountRows');
+      if (!wrap) return;
+      wrap.innerHTML = draftSubItems.map((it, idx) => `
+        <div class="flex items-center gap-1.5">
+          <button type="button" onclick="toggleSubItemSign('${it.id}')" title="지출/수입 전환"
+            class="shrink-0 w-9 h-10 rounded-xl text-xs font-extrabold border transition ${it.sign === 'expense'
+              ? 'bg-blue-50 dark:bg-blue-950/60 border-blue-200 dark:border-blue-800 text-[#3182f6] dark:text-blue-400'
+              : 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-200 dark:border-emerald-800 text-emerald-600 dark:text-emerald-400'}">
+            ${it.sign === 'expense' ? '지출' : '수입'}
+          </button>
+          <input type="text" data-sub-label value="${escapeHTML(it.label)}" oninput="updateSubItemLabel('${it.id}', this.value)"
+            placeholder="${idx === 0 ? '예: 실리콘' : (idx === 1 ? '예: 청소용품' : '항목명')}"
+            class="flex-1 min-w-0 px-3 py-2.5 rounded-xl bg-white dark:bg-[#11151e] border border-gray-200 dark:border-white/10 text-xs font-bold focus:outline-none focus:ring-2 focus:ring-[#3182f6]" />
+          <div class="relative w-28 sm:w-32 shrink-0">
+            <input type="text" inputmode="numeric" value="${it.amount ? formatNumber(it.amount) : ''}" oninput="updateSubItemAmount('${it.id}', this)"
+              placeholder="0"
+              class="w-full pl-2.5 pr-6 py-2.5 rounded-xl bg-white dark:bg-[#11151e] border border-gray-200 dark:border-white/10 text-xs font-extrabold text-right tabular-nums focus:outline-none focus:ring-2 focus:ring-[#3182f6]" />
+            <span class="absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] font-bold text-gray-400">원</span>
+          </div>
+          <button type="button" onclick="removeSubAmountRow('${it.id}')" title="항목 삭제"
+            class="shrink-0 p-2 rounded-xl text-gray-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/40">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>`).join('');
+      updateSubAmountSummary();
+      refreshIcons();
     }
 
     function openRecordModal(recordId = null) {
@@ -1877,10 +2420,29 @@
         document.getElementById('recCategory').value = rec.category || '기타';
         document.getElementById('recTitle').value = rec.title;
         document.getElementById('recNote').value = rec.note || '';
-        const amt = Number(rec.amount) || 0;
-        if (amt > 0) { setAmountSign('income'); document.getElementById('recAmount').value = formatNumber(amt); }
-        else if (amt < 0) { setAmountSign('expense'); document.getElementById('recAmount').value = formatNumber(Math.abs(amt)); }
-        else { setAmountSign('expense'); document.getElementById('recAmount').value = ''; }
+
+        if (Array.isArray(rec.items) && rec.items.length > 0) {
+          draftSubItems = rec.items.map(it => {
+            const a = Number(it.amount) || 0;
+            return {
+              id: it.id || uid('sub'),
+              label: it.label || '',
+              sign: a > 0 ? 'income' : 'expense',
+              amount: Math.abs(a)
+            };
+          });
+          document.getElementById('recAmount').value = '';
+          setMultiAmountUI(true);
+        } else {
+          draftSubItems = [];
+          const amt = Number(rec.amount) || 0;
+          if (amt > 0) { setAmountSign('income'); document.getElementById('recAmount').value = formatNumber(amt); }
+          else if (amt < 0) { setAmountSign('expense'); document.getElementById('recAmount').value = formatNumber(Math.abs(amt)); }
+          else { setAmountSign('expense'); document.getElementById('recAmount').value = ''; }
+          setMultiAmountUI(false);
+        }
+        draftPhotos = Array.isArray(rec.photos) ? rec.photos.map(ph => ({ ...ph })) : [];
+        renderDraftPhotos();
         delBtn.classList.remove('hidden');
       } else {
         titleEl.textContent = '새 경매 기록 추가';
@@ -1890,11 +2452,16 @@
         document.getElementById('recTitle').value = '';
         document.getElementById('recAmount').value = '';
         document.getElementById('recNote').value = '';
+        draftSubItems = [];
+        draftPhotos = [];
+        renderDraftPhotos();
         setAmountSign('expense');
+        setMultiAmountUI(false);
         delBtn.classList.add('hidden');
       }
       modal.classList.remove('hidden');
       modal.classList.add('flex');
+      refreshIcons();
     }
 
     function closeRecordModal() {
@@ -1908,11 +2475,11 @@
       const expBtn = document.getElementById('typeExpenseBtn');
       const incBtn = document.getElementById('typeIncomeBtn');
       if (sign === 'expense') {
-        expBtn.className = 'px-3 py-1 rounded-lg bg-[#3182f6] text-white';
-        incBtn.className = 'px-3 py-1 rounded-lg text-gray-500 dark:text-gray-300';
+        expBtn.className = 'px-2.5 py-1 rounded-lg bg-[#3182f6] text-white';
+        incBtn.className = 'px-2.5 py-1 rounded-lg text-gray-500 dark:text-gray-300';
       } else {
-        incBtn.className = 'px-3 py-1 rounded-lg bg-emerald-600 text-white';
-        expBtn.className = 'px-3 py-1 rounded-lg text-gray-500 dark:text-gray-300';
+        incBtn.className = 'px-2.5 py-1 rounded-lg bg-emerald-600 text-white';
+        expBtn.className = 'px-2.5 py-1 rounded-lg text-gray-500 dark:text-gray-300';
       }
     }
 
@@ -1931,23 +2498,52 @@
       e.preventDefault();
       const prop = getCurrentProperty();
       if (!prop) return;
+
       const editId = document.getElementById('editRecordId').value;
       const date = document.getElementById('recDate').value;
       const category = document.getElementById('recCategory').value;
       const title = document.getElementById('recTitle').value.trim();
       const note = document.getElementById('recNote').value.trim();
-      const rawAmt = Number(document.getElementById('recAmount').value.replace(/[^0-9]/g, '')) || 0;
-      const signedAmount = rawAmt === 0 ? 0 : (amountSign === 'expense' ? -rawAmt : rawAmt);
+
+      let savedItems = [];
+      let signedAmount = 0;
+
+      if (isMultiAmountMode) {
+        savedItems = draftSubItems
+          .map(it => {
+            const absAmt = Number(it.amount) || 0;
+            const signed = absAmt === 0 ? 0 : (it.sign === 'expense' ? -absAmt : absAmt);
+            return { id: it.id || uid('sub'), label: (it.label || '').trim(), amount: signed };
+          })
+          .filter(it => it.label !== '' || it.amount !== 0);
+        signedAmount = savedItems.reduce((sum, it) => sum + it.amount, 0);
+      } else {
+        const rawAmt = Number(document.getElementById('recAmount').value.replace(/[^0-9]/g, '')) || 0;
+        signedAmount = rawAmt === 0 ? 0 : (amountSign === 'expense' ? -rawAmt : rawAmt);
+      }
 
       if (editId) {
         const idx = logState.records.findIndex(r => r.id === editId);
-        if (idx !== -1) logState.records[idx] = { ...logState.records[idx], date, category, title, amount: signedAmount, note };
+        if (idx !== -1) {
+          logState.records[idx] = { ...logState.records[idx], date, category, title, amount: signedAmount, items: savedItems, photos: [...draftPhotos], note };
+        }
         showToast('기록이 수정되었습니다.');
       } else {
-        logState.records.push({ id: uid('rec'), propertyId: prop.id, date, category, title, amount: signedAmount, note });
+        logState.records.push({
+          id: uid('rec'),
+          propertyId: prop.id,
+          date,
+          category,
+          title,
+          amount: signedAmount,
+          items: savedItems,
+          photos: [...draftPhotos],
+          note
+        });
         showToast('새 기록이 추가되었습니다.');
         fireConfetti(window.innerWidth / 2, window.innerHeight * 0.35, 32);
       }
+
       saveLogData();
       closeRecordModal();
       renderLogAll();
@@ -1956,7 +2552,12 @@
     async function deleteCurrentRecord() {
       const editId = document.getElementById('editRecordId').value;
       if (!editId) return;
-      const ok = await showCustomDialog({ title: '기록 삭제', message: '이 경매 기록을 삭제하시겠습니까?', mode: 'confirm', confirmText: '삭제' });
+      const ok = await showCustomDialog({
+        title: '기록 삭제',
+        message: '이 경매 기록을 삭제하시겠습니까?',
+        mode: 'confirm',
+        confirmText: '삭제'
+      });
       if (!ok) return;
       logState.records = logState.records.filter(r => r.id !== editId);
       saveLogData();
@@ -1969,6 +2570,7 @@
       const modal = document.getElementById('propertyModal');
       document.getElementById('propMode').value = mode;
       const delBtn = document.getElementById('deletePropertyBtn');
+
       if (mode === 'edit') {
         const prop = getCurrentProperty();
         if (!prop) return;
@@ -1988,6 +2590,7 @@
       }
       modal.classList.remove('hidden');
       modal.classList.add('flex');
+      refreshIcons();
     }
 
     function closePropertyModal() {
@@ -2006,11 +2609,16 @@
 
       if (mode === 'edit') {
         const prop = getCurrentProperty();
-        if (prop) { prop.name = name; prop.caseNo = caseNo; prop.status = status; prop.bidAmount = bidAmount; }
+        if (prop) {
+          prop.name = name;
+          prop.caseNo = caseNo;
+          prop.status = status;
+          prop.bidAmount = bidAmount;
+        }
         showToast('물건 정보가 수정되었습니다.');
       } else {
         const newId = uid('prop');
-        logState.properties.push({ id: newId, name, caseNo, status, bidAmount });
+        logState.properties.unshift({ id: newId, name, caseNo, status, bidAmount });
         logState.activePropertyId = newId;
         selectedDateFilter = null;
         showToast('새 물건이 등록되었습니다.');
@@ -2026,10 +2634,17 @@
         return;
       }
       const prop = getCurrentProperty();
-      const ok = await showCustomDialog({ title: '물건 삭제', message: `'${prop.name}' 물건과 모든 하위 기록을 삭제하시겠습니까?`, mode: 'confirm', confirmText: '삭제' });
+      const ok = await showCustomDialog({
+        title: '물건 삭제',
+        message: `'${prop.name}' 물건과 모든 하위 기록을 삭제하시겠습니까?`,
+        mode: 'confirm',
+        confirmText: '삭제'
+      });
       if (!ok) return;
+
       logState.properties = logState.properties.filter(p => p.id !== prop.id);
       logState.records = logState.records.filter(r => r.propertyId !== prop.id);
+      logState.specialExpenses = (logState.specialExpenses || []).filter(se => se.propertyId !== prop.id);
       logState.activePropertyId = logState.properties[0].id;
       selectedDateFilter = null;
       saveLogData();
@@ -2048,7 +2663,9 @@
       loanRate: 70,
       capGainsTaxRate: 6
     };
+
     const CAP_GAINS_PRESETS = [6, 15, 24, 35, 38, 40, 42, 45];
+
     const INTERIOR_KEYS = [
       { key: 'bath', label: '화장실' },
       { key: 'wallpaper', label: '도배' },
@@ -2065,25 +2682,55 @@
     let calcViewMode = 'cards';
 
     function makeOption(overrides = {}) {
-      const baseRates = calcState?.defaultRates || DEFAULT_RATES;
+      const rates = (calcState && calcState.defaultRates) ? calcState.defaultRates : DEFAULT_RATES;
+      const defaultInterior = { bath: 0, wallpaper: 0, paint: 0, electric: 0, kitchen: 0, entrance: 0, etc: 5000000 };
       return {
         id: uid('opt'),
-        name: '기준안',
+        name: '기준안 (90%)',
         targetSale: 375000000,
         bidPct: 90,
         manualBid: null,
         unpaidFee: 1000000,
         evictionFee: 0,
-        interior: { bath: 0, wallpaper: 0, paint: 0, electric: 0, kitchen: 0, entrance: 0, etc: 5000000 },
-        acqTaxRate: baseRates.acqTaxRate,
-        financeRate: baseRates.financeRate,
-        brokerageRate: baseRates.brokerageRate,
-        loanRate: baseRates.loanRate,
-        capGainsTaxRate: baseRates.capGainsTaxRate,
+        interior: { ...defaultInterior, ...(overrides.interior || {}) },
+        acqTaxRate: rates.acqTaxRate,
+        financeRate: rates.financeRate,
+        brokerageRate: rates.brokerageRate,
+        loanRate: rates.loanRate,
+        capGainsTaxRate: rates.capGainsTaxRate,
         isFinal: false,
         showInterior: false,
         showRates: false,
-        ...overrides
+        ...overrides,
+        interior: { ...defaultInterior, ...(overrides.interior || {}) }
+      };
+    }
+
+    function normalizeCalcOption(o, fallbackSale = 300000000) {
+      const base = makeOption();
+      const mergedInterior = { ...base.interior, ...(o?.interior || {}) };
+      INTERIOR_KEYS.forEach(k => {
+        mergedInterior[k.key] = Math.max(0, Number(mergedInterior[k.key]) || 0);
+      });
+      return {
+        ...base,
+        ...o,
+        id: o?.id || uid('opt'),
+        name: o?.name || '옵션',
+        targetSale: Number(o?.targetSale) > 0 ? Number(o.targetSale) : fallbackSale,
+        bidPct: Number.isFinite(Number(o?.bidPct)) ? Number(o.bidPct) : 90,
+        manualBid: (o?.manualBid !== null && o?.manualBid !== undefined && o?.manualBid !== '') ? Number(o.manualBid) : null,
+        unpaidFee: Math.max(0, Number(o?.unpaidFee) || 0),
+        evictionFee: Math.max(0, Number(o?.evictionFee) || 0),
+        interior: mergedInterior,
+        acqTaxRate: Number.isFinite(Number(o?.acqTaxRate)) ? Number(o.acqTaxRate) : DEFAULT_RATES.acqTaxRate,
+        financeRate: Number.isFinite(Number(o?.financeRate)) ? Number(o.financeRate) : DEFAULT_RATES.financeRate,
+        brokerageRate: Number.isFinite(Number(o?.brokerageRate)) ? Number(o.brokerageRate) : DEFAULT_RATES.brokerageRate,
+        loanRate: Number.isFinite(Number(o?.loanRate)) ? Number(o.loanRate) : DEFAULT_RATES.loanRate,
+        capGainsTaxRate: Number.isFinite(Number(o?.capGainsTaxRate)) ? Number(o.capGainsTaxRate) : DEFAULT_RATES.capGainsTaxRate,
+        isFinal: Boolean(o?.isFinal),
+        showInterior: Boolean(o?.showInterior),
+        showRates: Boolean(o?.showRates)
       };
     }
 
@@ -2091,8 +2738,8 @@
       const tabId = uid('tab');
       return {
         schemaVersion: SCHEMA_VERSION,
-        activeTabId: tabId,
         defaultRates: { ...DEFAULT_RATES },
+        activeTabId: tabId,
         tabs: [
           {
             id: tabId,
@@ -2101,24 +2748,29 @@
               {
                 id: uid('grp'),
                 caseNo: '2026타경52',
-                address: '대전광역시 중구 용두동 39 미르마을아파트 104동 12층',
-                memo: '거래가 꾸준함 · 올수리 vs 반수리 시나리오 비교',
+                address: '대전 중구 용두동 39 미르마을아파트 104동 12층',
+                memo: '거래량 보통, 급매 기준 시세 확인 완료',
                 targetSale: 375000000,
                 options: [
-                  makeOption({ name: '보수적 (미수리)', targetSale: 365000000, bidPct: 88, unpaidFee: 1000000, interior: { bath: 0, wallpaper: 0, paint: 0, electric: 0, kitchen: 0, entrance: 0, etc: 2000000 } }),
-                  makeOption({ name: '기준안 (반수리)', targetSale: 375000000, bidPct: 90, unpaidFee: 1000000, interior: { bath: 0, wallpaper: 0, paint: 0, electric: 0, kitchen: 0, entrance: 0, etc: 5000000 }, isFinal: true }),
-                  makeOption({ name: '공격적 (올수리)', targetSale: 395000000, bidPct: 89, unpaidFee: 1000000, interior: { bath: 3500000, wallpaper: 2500000, paint: 1500000, electric: 1000000, kitchen: 3500000, entrance: 1500000, etc: 1500000 } })
+                  makeOption({ name: '보수적 (87%)', targetSale: 375000000, bidPct: 87 }),
+                  makeOption({ name: '기준안 (90%)', targetSale: 375000000, bidPct: 90, isFinal: true }),
+                  makeOption({
+                    name: '올수리 매도 (+1,500만)',
+                    targetSale: 390000000,
+                    bidPct: 89,
+                    interior: { bath: 4000000, wallpaper: 3000000, paint: 1000000, electric: 1000000, kitchen: 4000000, entrance: 1000000, etc: 1000000 }
+                  })
                 ]
               },
               {
                 id: uid('grp'),
                 caseNo: '2026타경600283',
-                address: '대전광역시 유성구 계산동 749 학하리슈빌학의뜰아파트 105동',
-                memo: '실수요 선호 단지 · 870세대 매물 적음',
+                address: '대전 유성구 계산동 749 학하리슈빌학의뜰아파트 105동',
+                memo: '인근 신축 대비 가격 메리트 있음',
                 targetSale: 385000000,
                 options: [
-                  makeOption({ name: '기준안 (90%)', targetSale: 385000000, bidPct: 90, unpaidFee: 1000000, interior: { bath: 0, wallpaper: 0, paint: 0, electric: 0, kitchen: 0, entrance: 0, etc: 5000000 } }),
-                  makeOption({ name: '안전마진 (87%)', targetSale: 385000000, bidPct: 87, unpaidFee: 1000000, interior: { bath: 0, wallpaper: 0, paint: 0, electric: 0, kitchen: 0, entrance: 0, etc: 5000000 } })
+                  makeOption({ name: '보수적 (88%)', targetSale: 385000000, bidPct: 88 }),
+                  makeOption({ name: '기준안 (90%)', targetSale: 385000000, bidPct: 90 })
                 ]
               }
             ]
@@ -2127,73 +2779,52 @@
       };
     }
 
-    // 입찰가 계산기 데이터 마이그레이션 (구버전 items 구조 자동 변환 + 누락 필드 보정 + 커스텀 필드 보존)
-    function normalizeCalcOption(o = {}, groupTargetSale = 300000000, defaultRates = DEFAULT_RATES) {
-      const base = makeOption();
-      const mergedInterior = { ...base.interior, ...(o && typeof o.interior === 'object' ? o.interior : {}) };
-      return {
-        ...base,
-        ...o,
-        id: o?.id || uid('opt'),
-        name: o?.name || '기준안',
-        targetSale: Number(o?.targetSale) > 0 ? Number(o.targetSale) : (Number(groupTargetSale) || 0),
-        bidPct: Number.isFinite(Number(o?.bidPct)) ? Number(o.bidPct) : 90,
-        manualBid: (o?.manualBid !== null && o?.manualBid !== undefined && o?.manualBid !== '') ? Number(o.manualBid) : null,
-        unpaidFee: Number(o?.unpaidFee) || 0,
-        evictionFee: Number(o?.evictionFee) || 0,
-        interior: mergedInterior,
-        acqTaxRate: Number.isFinite(Number(o?.acqTaxRate)) ? Number(o.acqTaxRate) : defaultRates.acqTaxRate,
-        financeRate: Number.isFinite(Number(o?.financeRate)) ? Number(o.financeRate) : defaultRates.financeRate,
-        brokerageRate: Number.isFinite(Number(o?.brokerageRate)) ? Number(o.brokerageRate) : defaultRates.brokerageRate,
-        loanRate: Number.isFinite(Number(o?.loanRate)) ? Number(o.loanRate) : defaultRates.loanRate,
-        capGainsTaxRate: Number.isFinite(Number(o?.capGainsTaxRate)) ? Number(o.capGainsTaxRate) : defaultRates.capGainsTaxRate,
-        isFinal: Boolean(o?.isFinal),
-        showInterior: Boolean(o?.showInterior),
-        showRates: Boolean(o?.showRates)
-      };
-    }
-
     function migrateCalcState(raw) {
       if (!raw || typeof raw !== 'object' || !Array.isArray(raw.tabs) || raw.tabs.length === 0) {
         return createInitialCalcState();
       }
-      const defaultRates = { ...DEFAULT_RATES, ...(raw.defaultRates || {}) };
       const tabs = raw.tabs.map(t => {
-        let rawGroups = Array.isArray(t?.groups) ? t.groups : [];
-        // 구버전(items 단일 배열) 데이터인 경우 사건번호 기준으로 groups로 자동 그룹핑
-        if (rawGroups.length === 0 && Array.isArray(t?.items) && t.items.length > 0) {
-          const grouped = new Map();
+        let groups = [];
+        if (Array.isArray(t?.groups)) {
+          groups = t.groups.map(g => {
+            const fallbackSale = Number(g?.targetSale) > 0 ? Number(g.targetSale) : 300000000;
+            const opts = Array.isArray(g?.options) && g.options.length > 0
+              ? g.options.map(o => normalizeCalcOption(o, fallbackSale))
+              : [normalizeCalcOption({}, fallbackSale)];
+            return {
+              ...g,
+              id: g?.id || uid('grp'),
+              caseNo: g?.caseNo || '사건번호 미입력',
+              address: g?.address ?? '',
+              memo: g?.memo ?? '',
+              targetSale: fallbackSale,
+              options: opts
+            };
+          });
+        } else if (Array.isArray(t?.items)) {
+          // 구버전 단일 items 배열 구조 자동 그룹핑 마이그레이션
+          const byCase = new Map();
           t.items.forEach(item => {
-            const key = (item.caseNo || '미분류').trim();
-            if (!grouped.has(key)) {
-              grouped.set(key, {
+            const key = item?.caseNo || item?.id || '사건번호 미입력';
+            const sale = Number(item?.targetSale) > 0 ? Number(item.targetSale) : 300000000;
+            if (!byCase.has(key)) {
+              byCase.set(key, {
                 id: uid('grp'),
-                caseNo: item.caseNo || '사건번호 미입력',
-                address: item.address || '',
-                memo: item.memo || '',
-                targetSale: Number(item.targetSale) || 300000000,
+                caseNo: key,
+                address: item?.address || '',
+                memo: item?.memo || '',
+                targetSale: sale,
                 options: []
               });
             }
-            grouped.get(key).options.push(normalizeCalcOption(item, item.targetSale, defaultRates));
+            byCase.get(key).options.push(normalizeCalcOption({
+              ...item,
+              name: item?.name || `옵션 ${byCase.get(key).options.length + 1}`,
+              targetSale: sale
+            }, sale));
           });
-          rawGroups = Array.from(grouped.values());
+          groups = Array.from(byCase.values());
         }
-
-        const groups = rawGroups.map(g => {
-          const groupTargetSale = Number(g?.targetSale) || 300000000;
-          const rawOpts = Array.isArray(g?.options) && g.options.length > 0 ? g.options : [makeOption({ targetSale: groupTargetSale })];
-          return {
-            ...g,
-            id: g?.id || uid('grp'),
-            caseNo: g?.caseNo ?? '',
-            address: g?.address ?? '',
-            memo: g?.memo ?? '',
-            targetSale: groupTargetSale,
-            options: rawOpts.map(o => normalizeCalcOption(o, groupTargetSale, defaultRates))
-          };
-        });
-
         return {
           ...t,
           id: t?.id || uid('tab'),
@@ -2202,12 +2833,12 @@
         };
       });
 
-      const activeTabId = tabs.some(t => t.id === raw.activeTabId) ? raw.activeTabId : tabs[0].id;
+      const validTabIds = new Set(tabs.map(t => t.id));
       return {
         ...raw,
         schemaVersion: SCHEMA_VERSION,
-        activeTabId,
-        defaultRates,
+        defaultRates: { ...DEFAULT_RATES, ...(raw.defaultRates || {}) },
+        activeTabId: validTabIds.has(raw.activeTabId) ? raw.activeTabId : tabs[0].id,
         tabs
       };
     }
@@ -2217,7 +2848,7 @@
         const raw = localStorage.getItem(CALC_STORAGE_KEY);
         if (raw) return migrateCalcState(JSON.parse(raw));
       } catch (e) { console.error(e); }
-      return migrateCalcState(null);
+      return createInitialCalcState();
     }
 
     calcState = loadCalcData();
@@ -2232,35 +2863,46 @@
       return calcState.tabs.find(t => t.id === calcState.activeTabId) || calcState.tabs[0];
     }
 
-    function computeOption(group, opt) {
-      const targetSale = Number(opt.targetSale) > 0 ? Number(opt.targetSale) : (Number(group.targetSale) || 0);
-      const bidPrice = (opt.manualBid !== null && opt.manualBid !== undefined && !isNaN(opt.manualBid))
-        ? Number(opt.manualBid)
-        : Math.round(targetSale * (Number(opt.bidPct || 0) / 100));
+    function computeOption(g, o) {
+      const targetSale = Number(o.targetSale) > 0 ? Number(o.targetSale) : (Number(g.targetSale) || 0);
+      const bidPrice = (o.manualBid !== null && o.manualBid !== undefined && o.manualBid !== '')
+        ? Number(o.manualBid)
+        : Math.round((targetSale * (Number(o.bidPct) || 0)) / 100);
       const bidToSalePct = targetSale > 0 ? (bidPrice / targetSale) * 100 : 0;
 
-      const interiorTotal = INTERIOR_KEYS.reduce((sum, k) => sum + (Number(opt.interior?.[k.key]) || 0), 0);
-      const acqTax = Math.round(bidPrice * (Number(opt.acqTaxRate || 0) / 100));
-      const financeCost = Math.round(bidPrice * (Number(opt.financeRate || 0) / 100));
-      const brokerage = Math.round(targetSale * (Number(opt.brokerageRate || 0) / 100));
-      const unpaidFee = Number(opt.unpaidFee) || 0;
-      const evictionFee = Number(opt.evictionFee) || 0;
+      const interiorTotal = INTERIOR_KEYS.reduce((sum, k) => sum + (Number(o.interior?.[k.key]) || 0), 0);
+      const acqTax = Math.round(bidPrice * ((Number(o.acqTaxRate) || 0) / 100));
+      const financeCost = Math.round(bidPrice * ((Number(o.financeRate) || 0) / 100));
+      const brokerage = Math.round(targetSale * ((Number(o.brokerageRate) || 0) / 100));
+      const unpaidFee = Number(o.unpaidFee) || 0;
+      const evictionFee = Number(o.evictionFee) || 0;
 
       const totalExpense = acqTax + unpaidFee + evictionFee + interiorTotal + financeCost + brokerage;
-      const grossProfit = targetSale - bidPrice - totalExpense;
-      const capGainsTax = grossProfit > 0 ? Math.round(grossProfit * (Number(opt.capGainsTaxRate || 0) / 100)) : 0;
-      const netProfit = grossProfit - capGainsTax;
+      const profitBeforeTax = targetSale - bidPrice - totalExpense;
+      const capGainsTax = profitBeforeTax > 0 ? Math.round(profitBeforeTax * ((Number(o.capGainsTaxRate) || 0) / 100)) : 0;
+      const netProfit = profitBeforeTax - capGainsTax;
 
-      const loanAmount = Math.round(bidPrice * (Number(opt.loanRate || 0) / 100));
-      const equityGap = bidPrice - loanAmount;
+      const loanAmount = Math.round(bidPrice * ((Number(o.loanRate) || 0) / 100));
+      const equityGap = Math.max(0, bidPrice - loanAmount);
       const totalCashNeeded = equityGap + totalExpense;
       const roi = totalCashNeeded > 0 ? (netProfit / totalCashNeeded) * 100 : 0;
 
       return {
-        targetSale, bidPrice, bidToSalePct,
-        interiorTotal, acqTax, financeCost, brokerage, unpaidFee, evictionFee,
-        totalExpense, grossProfit, capGainsTax, netProfit,
-        loanAmount, equityGap, totalCashNeeded, roi
+        targetSale,
+        bidPrice,
+        bidToSalePct,
+        interiorTotal,
+        acqTax,
+        financeCost,
+        brokerage,
+        totalExpense,
+        profitBeforeTax,
+        capGainsTax,
+        netProfit,
+        loanAmount,
+        equityGap,
+        totalCashNeeded,
+        roi
       };
     }
 
@@ -2268,150 +2910,156 @@
       const tab = getActiveCalcTab();
       if (!tab) return;
 
-      // 탭 바 렌더링
+      // 1. 탭 바 렌더링
       const tabsBar = document.getElementById('calcTabsBar');
       tabsBar.innerHTML = calcState.tabs.map(t => {
         const active = t.id === tab.id;
         return `
           <button onclick="selectCalcTab('${t.id}')"
-            class="px-4 py-2 rounded-2xl text-xs font-extrabold whitespace-nowrap transition-all ${active
-              ? 'bg-[#111827] text-white dark:bg-white dark:text-gray-900 shadow-md'
-              : 'bg-white/75 dark:bg-white/5 text-gray-600 dark:text-gray-300 border border-gray-200/70 dark:border-white/10 hover:bg-white dark:hover:bg-white/10'}">
-            ${escapeHTML(t.name)} <span class="opacity-60 ml-1">${t.groups.length}</span>
+            class="px-4 py-2 rounded-2xl text-xs font-extrabold whitespace-nowrap border transition ${active
+              ? 'bg-[#111827] text-white dark:bg-white dark:text-gray-900 border-transparent shadow-md'
+              : 'bg-white/80 dark:bg-white/5 text-gray-600 dark:text-gray-300 border-gray-200/80 dark:border-white/10 hover:bg-white dark:hover:bg-white/10'}">
+            ${escapeHTML(t.name)} <span class="opacity-65 ml-1">(${t.groups.length})</span>
           </button>`;
       }).join('');
 
-      // 필터 버튼 상태
-      const onlyFinalBtn = document.getElementById('onlyFinalBtn');
-      onlyFinalBtn.className = onlyFinal
-        ? 'px-4 py-2.5 rounded-2xl text-xs font-extrabold border flex items-center gap-1.5 bg-amber-50 dark:bg-amber-950/50 border-amber-400 text-amber-600 dark:text-amber-300 shadow-sm'
-        : 'px-4 py-2.5 rounded-2xl text-xs font-extrabold border flex items-center gap-1.5 bg-white/80 dark:bg-white/5 border-gray-200/80 dark:border-white/10 text-gray-600 dark:text-gray-300';
+      // 2. KPI 요약 바
+      const allGroups = tab.groups || [];
+      let finalCount = 0;
+      let bestProfit = -Infinity;
+      let bestRoi = -Infinity;
+      let totalOptionCount = 0;
 
-      const cardsBtn = document.getElementById('calcViewCardsBtn');
-      const tableBtn = document.getElementById('calcViewTableBtn');
-      const activeViewCls = 'px-3.5 py-2 rounded-xl text-xs font-extrabold flex items-center gap-1.5 bg-white dark:bg-[#1e2430] text-gray-900 dark:text-white shadow-sm';
-      const idleViewCls = 'px-3.5 py-2 rounded-xl text-xs font-extrabold flex items-center gap-1.5 text-gray-500 dark:text-gray-400';
-      cardsBtn.className = calcViewMode === 'cards' ? activeViewCls : idleViewCls;
-      tableBtn.className = calcViewMode === 'table' ? activeViewCls : idleViewCls;
-
-      // 사건번호 필터 칩
-      const chipsBar = document.getElementById('caseFilterChips');
-      chipsBar.innerHTML = [
-        `<button onclick="setCaseFilter('ALL')" class="px-3.5 py-1.5 rounded-full text-xs font-extrabold whitespace-nowrap ${selectedCaseFilter === 'ALL' ? 'bg-[#3182f6] text-white shadow-sm' : 'bg-gray-100 dark:bg-white/10 text-gray-600 dark:text-gray-300'}">전체 사건 (${tab.groups.length})</button>`,
-        ...tab.groups.map(g => {
-          const hasFinal = g.options.some(o => o.isFinal);
-          const active = selectedCaseFilter === g.id;
-          return `
-            <button onclick="setCaseFilter('${g.id}')"
-              class="px-3.5 py-1.5 rounded-full text-xs font-extrabold whitespace-nowrap flex items-center gap-1.5 ${active
-                ? 'bg-[#111827] text-white dark:bg-white dark:text-gray-900 shadow-sm'
-                : 'bg-gray-100 dark:bg-white/10 text-gray-600 dark:text-gray-300'}">
-              ${hasFinal ? '<span class="text-amber-400">★</span>' : ''}
-              <span>${escapeHTML(g.caseNo || '사건번호 미입력')}</span>
-            </button>`;
-        })
-      ].join('');
-
-      // 검색 + 필터 적용
-      const q = (document.getElementById('calcSearchInput')?.value || '').trim().toLowerCase();
-      let visibleGroups = tab.groups.filter(g => {
-        if (selectedCaseFilter !== 'ALL' && g.id !== selectedCaseFilter) return false;
-        if (q) {
-          const hay = `${g.caseNo} ${g.address} ${g.memo} ${g.options.map(o => o.name).join(' ')}`.toLowerCase();
-          if (!hay.includes(q)) return false;
-        }
-        if (onlyFinal && !g.options.some(o => o.isFinal)) return false;
-        return true;
-      });
-
-      // KPI 집계
-      let totalOptions = 0, finalCount = 0, bestNet = -Infinity, bestRoi = -Infinity;
-      tab.groups.forEach(g => {
+      allGroups.forEach(g => {
         g.options.forEach(o => {
-          totalOptions++;
+          totalOptionCount++;
           if (o.isFinal) finalCount++;
           const c = computeOption(g, o);
-          if (c.netProfit > bestNet) bestNet = c.netProfit;
+          if (c.netProfit > bestProfit) bestProfit = c.netProfit;
           if (c.roi > bestRoi) bestRoi = c.roi;
         });
       });
 
       document.getElementById('calcKpiBar').innerHTML = `
         <div class="glass-panel spotlight-card rounded-3xl p-4 sm:p-5">
-          <div class="text-xs font-bold text-gray-400">검토 물건 / 옵션</div>
-          <div class="mt-1.5 text-2xl sm:text-3xl font-black tabular-nums">${tab.groups.length}<span class="text-sm font-bold text-gray-400 ml-1">건</span> <span class="text-base font-extrabold text-[#3182f6]">/ ${totalOptions}안</span></div>
+          <div class="text-xs font-bold text-gray-500 dark:text-gray-400">검토 물건 / 옵션</div>
+          <div class="text-2xl sm:text-3xl font-black mt-1 tabular-nums">${allGroups.length}<span class="text-sm font-bold text-gray-400 ml-1">건</span> <span class="text-sm font-extrabold text-[#3182f6]">(${totalOptionCount}안)</span></div>
         </div>
         <div class="glass-panel spotlight-card rounded-3xl p-4 sm:p-5">
-          <div class="text-xs font-bold text-amber-500 flex items-center gap-1"><i data-lucide="star" class="w-3.5 h-3.5 fill-amber-400"></i>최종 확정 입찰가</div>
-          <div class="mt-1.5 text-2xl sm:text-3xl font-black tabular-nums text-amber-500">${finalCount}<span class="text-sm font-bold text-gray-400 ml-1">건 확정</span></div>
+          <div class="text-xs font-bold text-amber-600 dark:text-amber-400">최종 입찰가 확정</div>
+          <div class="text-2xl sm:text-3xl font-black mt-1 tabular-nums text-amber-600 dark:text-amber-400">${finalCount}<span class="text-sm font-bold text-gray-400 ml-1">/ ${allGroups.length}건</span></div>
         </div>
         <div class="glass-panel spotlight-card rounded-3xl p-4 sm:p-5">
-          <div class="text-xs font-bold text-gray-400">최고 세후 순수익</div>
-          <div class="mt-1.5 text-2xl sm:text-3xl font-black tabular-nums text-emerald-600 dark:text-emerald-400">${bestNet === -Infinity ? '-' : formatMan(bestNet)}</div>
+          <div class="text-xs font-bold text-emerald-600 dark:text-emerald-400">최고 세후 순수익</div>
+          <div class="text-2xl sm:text-3xl font-black mt-1 tabular-nums text-emerald-600 dark:text-emerald-400">${bestProfit === -Infinity ? '-' : formatMan(bestProfit)}</div>
         </div>
         <div class="glass-panel spotlight-card rounded-3xl p-4 sm:p-5">
-          <div class="text-xs font-bold text-gray-400">최고 수익률 (ROI)</div>
-          <div class="mt-1.5 text-2xl sm:text-3xl font-black tabular-nums text-[#3182f6] dark:text-blue-400">${bestRoi === -Infinity ? '-' : bestRoi.toFixed(1) + '%'}</div>
-        </div>`;
+          <div class="text-xs font-bold text-[#3182f6] dark:text-blue-400">최고 수익률 (ROI)</div>
+          <div class="text-2xl sm:text-3xl font-black mt-1 tabular-nums text-[#3182f6] dark:text-blue-400">${bestRoi === -Infinity ? '-' : bestRoi.toFixed(1) + '%'}</div>
+        </div>
+      `;
+
+      // 3. 필터 버튼 & 뷰 모드 스타일 갱신
+      const onlyFinalBtn = document.getElementById('onlyFinalBtn');
+      onlyFinalBtn.className = onlyFinal
+        ? 'px-4 py-2.5 rounded-2xl text-xs font-extrabold border border-amber-400 bg-amber-50 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400 flex items-center gap-1.5 shadow-sm'
+        : 'px-4 py-2.5 rounded-2xl text-xs font-extrabold border border-gray-200 dark:border-white/10 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-white/10 flex items-center gap-1.5';
+
+      const cardsBtn = document.getElementById('calcViewCardsBtn');
+      const tableBtn = document.getElementById('calcViewTableBtn');
+      const activeViewCls = 'px-3.5 py-2 rounded-xl text-xs font-extrabold bg-white dark:bg-[#1e2430] text-gray-900 dark:text-white shadow-sm flex items-center gap-1.5';
+      const idleViewCls = 'px-3.5 py-2 rounded-xl text-xs font-extrabold text-gray-500 dark:text-gray-400 flex items-center gap-1.5';
+      cardsBtn.className = calcViewMode === 'cards' ? activeViewCls : idleViewCls;
+      tableBtn.className = calcViewMode === 'table' ? activeViewCls : idleViewCls;
+
+      // 4. 사건번호 빠른 필터 칩
+      const chipsWrap = document.getElementById('caseFilterChips');
+      chipsWrap.innerHTML = [
+        `<button onclick="setCaseFilter('ALL')" class="px-3.5 py-1.5 rounded-full text-xs font-extrabold whitespace-nowrap transition ${selectedCaseFilter === 'ALL' ? 'bg-[#3182f6] text-white shadow-sm' : 'bg-gray-100 dark:bg-white/10 text-gray-600 dark:text-gray-300'}">전체 사건 (${allGroups.length})</button>`,
+        ...allGroups.map(g => {
+          const hasFinal = g.options.some(o => o.isFinal);
+          const isAct = selectedCaseFilter === g.id;
+          return `
+            <button onclick="setCaseFilter('${g.id}')"
+              class="px-3.5 py-1.5 rounded-full text-xs font-extrabold whitespace-nowrap transition flex items-center gap-1 ${isAct
+                ? 'bg-[#111827] text-white dark:bg-white dark:text-gray-900 shadow-sm'
+                : 'bg-gray-100 dark:bg-white/10 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-white/15'}">
+              ${hasFinal ? '<span class="text-amber-500">★</span>' : ''}
+              <span>${escapeHTML(g.caseNo || '미지정')}</span>
+            </button>`;
+        })
+      ].join('');
+
+      // 5. 검색 및 필터 적용
+      const q = (document.getElementById('calcSearchInput')?.value || '').trim().toLowerCase();
+      const filteredGroups = allGroups.filter(g => {
+        if (selectedCaseFilter !== 'ALL' && g.id !== selectedCaseFilter) return false;
+        if (onlyFinal && !g.options.some(o => o.isFinal)) return false;
+        if (q) {
+          const hay = `${g.caseNo} ${g.address} ${g.memo} ${g.options.map(o => o.name).join(' ')}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
 
       const container = document.getElementById('calcGroupsContainer');
       const emptyEl = document.getElementById('calcEmptyState');
 
-      if (visibleGroups.length === 0) {
+      if (filteredGroups.length === 0) {
         container.innerHTML = '';
         emptyEl.classList.remove('hidden');
         refreshIcons();
         return;
       }
-      emptyEl.classList.add('hidden');
 
-      container.innerHTML = visibleGroups.map(g => {
-        const opts = onlyFinal ? g.options.filter(o => o.isFinal) : g.options;
+      emptyEl.classList.add('hidden');
+      container.innerHTML = filteredGroups.map(g => {
+        const displayOpts = onlyFinal ? g.options.filter(o => o.isFinal) : g.options;
         const finalOpt = g.options.find(o => o.isFinal);
         const finalCalc = finalOpt ? computeOption(g, finalOpt) : null;
 
-        const bodyHtml = calcViewMode === 'cards'
-          ? `<div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-5">${opts.map((o, idx) => renderOptionCardHTML(g, o, idx, animateCards)).join('')}</div>`
-          : renderOptionTableHTML(g, opts);
-
         return `
           <section class="glass-panel rounded-[32px] p-5 sm:p-6 space-y-5">
-            <!-- 사건번호 슬림 헤더 -->
+            <!-- 사건번호 헤더 -->
             <div class="flex flex-wrap items-start justify-between gap-4 pb-4 border-b border-gray-200/70 dark:border-white/10">
-              <div class="space-y-2 flex-1 min-w-[240px]">
-                <div class="flex items-center gap-2.5 flex-wrap">
-                  <input type="text" value="${escapeHTML(g.caseNo)}" onchange="updateGroupField('${g.id}', 'caseNo', this.value)"
+              <div class="flex-1 min-w-[240px] space-y-2">
+                <div class="flex flex-wrap items-center gap-2.5">
+                  <input type="text" value="${escapeHTML(g.caseNo)}" onchange="updateGroupField('${g.id}','caseNo',this.value)"
                     placeholder="사건번호 (예: 2026타경52)"
-                    class="text-lg sm:text-xl font-black tracking-tight bg-transparent border-b border-transparent hover:border-gray-300 dark:hover:border-white/20 focus:border-[#3182f6] focus:outline-none px-1 py-0.5 text-[#3182f6] dark:text-blue-400 w-48 sm:w-56" />
+                    class="text-lg sm:text-xl font-black text-[#3182f6] dark:text-blue-400 bg-transparent border-b-2 border-transparent hover:border-blue-300 focus:border-[#3182f6] focus:outline-none w-48 sm:w-56" />
                   ${finalCalc ? `
-                    <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-300/80 dark:border-amber-700/60">
-                      ★ 최종 확정 ${formatNumber(finalCalc.bidPrice)}원 (순수익 ${formatMan(finalCalc.netProfit)} · ROI ${finalCalc.roi.toFixed(1)}%)
+                    <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-100/90 dark:bg-amber-950/60 border border-amber-300/80 dark:border-amber-700/60 text-amber-700 dark:text-amber-300 text-xs font-extrabold tabular-nums">
+                      <span>★ 최종 확정: ${formatNumber(finalCalc.bidPrice)}원</span>
+                      <span class="opacity-75">(순수익 ${formatMan(finalCalc.netProfit)} · ROI ${finalCalc.roi.toFixed(1)}%)</span>
                     </span>` : ''}
                 </div>
-                <input type="text" value="${escapeHTML(g.address)}" onchange="updateGroupField('${g.id}', 'address', this.value)"
-                  placeholder="소재지 / 아파트명 입력..."
-                  class="w-full text-sm font-bold text-gray-800 dark:text-gray-200 bg-transparent border-b border-transparent hover:border-gray-300 dark:hover:border-white/20 focus:border-[#3182f6] focus:outline-none px-1 py-0.5" />
-                <input type="text" value="${escapeHTML(g.memo)}" onchange="updateGroupField('${g.id}', 'memo', this.value)"
-                  placeholder="물건 메모 (임장 소감, 거래 분위기 등)..."
-                  class="w-full text-xs font-medium text-gray-500 dark:text-gray-400 bg-transparent border-b border-transparent hover:border-gray-300 dark:hover:border-white/20 focus:border-[#3182f6] focus:outline-none px-1 py-0.5" />
+                <input type="text" value="${escapeHTML(g.address)}" onchange="updateGroupField('${g.id}','address',this.value)"
+                  placeholder="물건 주소 / 단지명 입력..."
+                  class="w-full text-sm font-bold text-gray-800 dark:text-gray-200 bg-transparent focus:outline-none" />
+                <input type="text" value="${escapeHTML(g.memo)}" onchange="updateGroupField('${g.id}','memo',this.value)"
+                  placeholder="임장 메모, 매물 분위기, 특이사항..."
+                  class="w-full text-xs font-medium text-gray-500 dark:text-gray-400 bg-transparent focus:outline-none" />
               </div>
 
               <div class="flex items-center gap-2 shrink-0 flex-wrap">
-                <button onclick="addOptionToGroup('${g.id}')" class="btn-shine px-3.5 py-2 rounded-2xl bg-blue-50 hover:bg-blue-100 dark:bg-blue-950/50 dark:hover:bg-blue-950/80 text-[#3182f6] dark:text-blue-300 text-xs font-extrabold flex items-center gap-1.5">
-                  <i data-lucide="plus" class="w-3.5 h-3.5"></i>
-                  <span>옵션 추가</span>
-                </button>
-                <button onclick="sendGroupToLog('${g.id}')" class="px-3.5 py-2 rounded-2xl bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/50 dark:hover:bg-emerald-950/80 text-emerald-700 dark:text-emerald-300 text-xs font-extrabold flex items-center gap-1.5">
+                <button onclick="sendGroupToLog('${g.id}')" class="btn-shine px-3.5 py-2 rounded-2xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-extrabold flex items-center gap-1.5 shadow-md shadow-emerald-500/20">
                   <i data-lucide="send" class="w-3.5 h-3.5"></i>
                   <span>일지로 보내기</span>
                 </button>
-                <button onclick="deleteCaseGroup('${g.id}')" title="물건 삭제" class="p-2 rounded-2xl bg-gray-100 hover:bg-red-50 dark:bg-white/5 dark:hover:bg-red-950/40 text-gray-400 hover:text-red-500">
+                <button onclick="addOptionToGroup('${g.id}')" class="px-3.5 py-2 rounded-2xl bg-blue-50 hover:bg-blue-100 dark:bg-blue-950/60 text-[#3182f6] dark:text-blue-400 text-xs font-extrabold flex items-center gap-1.5">
+                  <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                  <span>입찰가 옵션 추가</span>
+                </button>
+                <button onclick="deleteCaseGroup('${g.id}')" title="사건 삭제" class="p-2 rounded-2xl text-gray-400 hover:bg-red-50 dark:hover:bg-red-950/40 hover:text-red-500">
                   <i data-lucide="trash-2" class="w-4 h-4"></i>
                 </button>
               </div>
             </div>
 
-            ${bodyHtml}
+            <!-- 옵션 목록 (카드 뷰 / 비교표 뷰) -->
+            ${calcViewMode === 'cards'
+              ? `<div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-5">${displayOpts.map((o, idx) => renderOptionCardHTML(g, o, idx, animateCards)).join('')}</div>`
+              : renderOptionTableHTML(g, displayOpts)}
           </section>`;
       }).join('');
 
@@ -2556,35 +3204,34 @@
                 <div>
                   <div class="flex items-center justify-between mb-1.5">
                     <span class="text-[11px] font-bold text-gray-500">양도세율 (%)</span>
-                    <input type="number" step="1" value="${o.capGainsTaxRate}" onchange="updateOptionRate('${g.id}','${o.id}','capGainsTaxRate',this.value)" class="w-14 text-right bg-gray-50 dark:bg-white/5 px-2 py-0.5 rounded-lg font-extrabold tabular-nums focus:outline-none" />
+                    <input type="number" step="1" value="${o.capGainsTaxRate}" onchange="updateOptionRate('${g.id}','${o.id}','capGainsTaxRate',this.value)" class="w-16 text-right bg-gray-50 dark:bg-white/5 px-2 py-0.5 rounded-lg font-extrabold tabular-nums focus:outline-none" />
                   </div>
                   <div class="flex flex-wrap gap-1">
-                    ${CAP_GAINS_PRESETS.map(r => `
-                      <button type="button" onclick="updateOptionRate('${g.id}','${o.id}','capGainsTaxRate',${r})"
-                        class="px-2 py-1 rounded-lg text-[10px] font-extrabold ${Number(o.capGainsTaxRate) === r ? 'bg-[#3182f6] text-white' : 'bg-gray-100 dark:bg-white/10 text-gray-600 dark:text-gray-300'}">${r}%</button>
-                    `).join('')}
+                    ${CAP_GAINS_PRESETS.map(p => `
+                      <button type="button" onclick="updateOptionRate('${g.id}','${o.id}','capGainsTaxRate',${p})"
+                        class="px-2 py-1 rounded-lg text-[10px] font-extrabold ${Number(o.capGainsTaxRate) === p ? 'bg-[#3182f6] text-white' : 'bg-gray-100 dark:bg-white/10 text-gray-600 dark:text-gray-300'}">${p}%</button>`).join('')}
                   </div>
                 </div>
               </div>` : ''}
           </div>
 
-          <!-- 자동 산출 경비 & 자금 요약 -->
-          <div class="space-y-1.5 pt-2 border-t border-gray-200/70 dark:border-white/10 text-xs">
-            <div class="flex justify-between text-gray-500 dark:text-gray-400">
-              <span>취득세(${o.acqTaxRate}%) / 금융(${o.financeRate}%) / 중개(${o.brokerageRate}%)</span>
-              <span data-field="autoCosts" class="font-bold tabular-nums text-gray-700 dark:text-gray-200">${formatMan(c.acqTax)} · ${formatMan(c.financeCost)} · ${formatMan(c.brokerage)}</span>
+          <!-- 하단 비용 및 실투자금 요약 -->
+          <div class="pt-3 border-t border-gray-200/70 dark:border-white/10 space-y-1.5 text-xs">
+            <div class="flex items-center justify-between text-gray-500 dark:text-gray-400">
+              <span>취득 · 금융 · 중개</span>
+              <span data-field="autoCosts" class="font-bold tabular-nums text-gray-700 dark:text-gray-300">${formatMan(c.acqTax)} · ${formatMan(c.financeCost)} · ${formatMan(c.brokerage)}</span>
             </div>
-            <div class="flex justify-between text-gray-500 dark:text-gray-400">
-              <span>총 필요경비 / 양도세(${o.capGainsTaxRate}%)</span>
-              <span data-field="expAndTax" class="font-bold tabular-nums text-red-500 dark:text-red-400">${formatNumber(c.totalExpense)} / ${formatNumber(c.capGainsTax)}</span>
+            <div class="flex items-center justify-between text-gray-500 dark:text-gray-400">
+              <span>총 경비 / 양도세</span>
+              <span data-field="expAndTax" class="font-bold tabular-nums text-gray-700 dark:text-gray-300">${formatNumber(c.totalExpense)} / ${formatNumber(c.capGainsTax)}</span>
             </div>
-            <div class="flex justify-between text-gray-500 dark:text-gray-400">
+            <div class="flex items-center justify-between text-gray-500 dark:text-gray-400">
               <span>대출(${o.loanRate}%) / 차액</span>
-              <span data-field="loanAndGap" class="font-bold tabular-nums text-gray-700 dark:text-gray-200">${formatMan(c.loanAmount)} / ${formatMan(c.equityGap)}</span>
+              <span data-field="loanAndGap" class="font-bold tabular-nums text-gray-700 dark:text-gray-300">${formatMan(c.loanAmount)} / ${formatMan(c.equityGap)}</span>
             </div>
-            <div class="flex justify-between pt-1.5 border-t border-dashed border-gray-200 dark:border-white/10 font-extrabold text-gray-900 dark:text-white">
-              <span>총 실투자금 (차액+경비)</span>
-              <span data-field="totalCashNeeded" class="tabular-nums text-[#3182f6] dark:text-blue-400">${formatNumber(c.totalCashNeeded)}원</span>
+            <div class="flex items-center justify-between pt-2 mt-1 border-t border-dashed border-gray-200 dark:border-white/10">
+              <span class="font-extrabold text-gray-700 dark:text-gray-200">총 필요 실투자금</span>
+              <span data-field="totalCashNeeded" class="text-sm font-black tabular-nums text-[#3182f6] dark:text-blue-400">${formatNumber(c.totalCashNeeded)}원</span>
             </div>
           </div>
         </article>`;
@@ -3243,8 +3890,20 @@
       const prop = getCurrentProperty();
       const records = prop ? getPropertyRecords(prop.id) : [];
       records.sort((a, b) => a.date.localeCompare(b.date));
-      const rows = [['날짜', '구분', '내용', '금액', '비고']];
-      records.forEach(r => rows.push([r.date, r.category || '', `"${(r.title || '').replace(/"/g, '""')}"`, r.amount || '', `"${(r.note || '').replace(/"/g, '""')}"`]));
+      const rows = [['날짜', '구분', '내용', '금액', '세부내역', '비고']];
+      records.forEach(r => {
+        const subDetail = Array.isArray(r.items) && r.items.length > 0
+          ? r.items.map(it => `${it.label || '항목'}:${it.amount}`).join(' / ')
+          : '';
+        rows.push([
+          r.date,
+          r.category || '',
+          `"${(r.title || '').replace(/"/g, '""')}"`,
+          r.amount || '',
+          `"${subDetail.replace(/"/g, '""')}"`,
+          `"${(r.note || '').replace(/"/g, '""')}"`
+        ]);
+      });
       const csvContent = '\uFEFF' + rows.map(e => e.join(',')).join('\n');
       const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
       const url = URL.createObjectURL(blob);
@@ -3318,6 +3977,13 @@
 
     // 키보드 단축키
     document.addEventListener('keydown', (e) => {
+      const lightboxOpen = !document.getElementById('photoLightboxModal').classList.contains('hidden');
+      if (lightboxOpen) {
+        if (e.key === 'Escape') closePhotoLightbox();
+        else if (e.key === 'ArrowLeft') stepLightbox(-1);
+        else if (e.key === 'ArrowRight') stepLightbox(1);
+        return;
+      }
       const isInput = ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName);
       if (e.key === '/' && !isInput) {
         e.preventDefault();
