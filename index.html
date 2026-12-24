@@ -799,7 +799,7 @@
 
           <div>
             <label class="block text-xs font-bold text-gray-500 dark:text-gray-400 mb-1">GitHub Personal Access Token</label>
-            <input type="password" id="ghTokenInput" placeholder="ghp_xxxxxxxxxxxxxxxxxxxx" class="w-full px-3.5 py-2.5 rounded-2xl bg-white dark:bg-[#11151e] border border-gray-200 dark:border-white/10 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-[#3182f6]" />
+            <input type="password" id="ghTokenInput" name="gh_pat_manual_field" autocomplete="new-password" spellcheck="false" data-lpignore="true" data-1p-ignore placeholder="ghp_xxxxxxxxxxxxxxxxxxxx" class="w-full px-3.5 py-2.5 rounded-2xl bg-white dark:bg-[#11151e] border border-gray-200 dark:border-white/10 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-[#3182f6]" />
           </div>
 
           <div>
@@ -807,7 +807,7 @@
               <label class="text-xs font-bold text-gray-500 dark:text-gray-400">Gist ID (비워두면 자동 생성)</label>
               <button type="button" onclick="copyGistId()" class="text-xs font-extrabold text-[#3182f6] hover:underline">ID 복사</button>
             </div>
-            <input type="text" id="ghGistIdInput" placeholder="기존 경매일지 Gist ID를 그대로 입력해도 호환됩니다" class="w-full px-3.5 py-2.5 rounded-2xl bg-white dark:bg-[#11151e] border border-gray-200 dark:border-white/10 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-[#3182f6]" />
+            <input type="text" id="ghGistIdInput" name="gh_gist_manual_field" autocomplete="off" spellcheck="false" data-lpignore="true" data-1p-ignore placeholder="기존 경매일지 Gist ID를 그대로 입력해도 호환됩니다" class="w-full px-3.5 py-2.5 rounded-2xl bg-white dark:bg-[#11151e] border border-gray-200 dark:border-white/10 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-[#3182f6]" />
           </div>
 
           <label class="flex items-center gap-2.5 text-xs font-semibold text-gray-700 dark:text-gray-300 cursor-pointer pt-1">
@@ -819,6 +819,17 @@
             <button type="button" onclick="connectAndSyncGist()" class="py-2.5 px-3 rounded-2xl bg-[#111827] dark:bg-white text-white dark:text-gray-900 text-xs font-extrabold">동기화 연결</button>
             <button type="button" onclick="pushToGist()" class="btn-shine py-2.5 px-3 rounded-2xl bg-[#3182f6] text-white text-xs font-extrabold">저장 (Push)</button>
             <button type="button" onclick="pullFromGist()" class="py-2.5 px-3 rounded-2xl bg-white dark:bg-[#11151e] border border-gray-300 dark:border-white/15 text-xs font-extrabold">불러오기 (Pull)</button>
+          </div>
+
+          <!-- 원클릭 자동 연결 링크 복사 -->
+          <div class="pt-2 border-t border-gray-200/70 dark:border-white/10 space-y-1.5">
+            <button type="button" onclick="copyMagicSyncLink()" class="btn-shine w-full py-2.5 px-3.5 rounded-2xl bg-gradient-to-r from-indigo-500 to-blue-600 text-white text-xs font-extrabold flex items-center justify-center gap-2 shadow-md shadow-indigo-500/20">
+              <i data-lucide="link-2" class="w-4 h-4"></i>
+              <span>원클릭 자동 연결 링크 복사</span>
+            </button>
+            <p class="text-[11px] text-gray-400 leading-snug text-center">
+              다른 기기나 동업자에게 링크를 열게 하면 토큰·ID 입력 없이 즉시 동기화됩니다. (※ 신뢰할 수 있는 대상에게만 공유)
+            </p>
           </div>
 
           <div class="flex items-center justify-between text-[11px] text-gray-400 pt-1">
@@ -870,19 +881,104 @@
 
   <script>
     // =========================================================================
-    // 1. 공통 상수 · 유틸리티 · 이펙트 엔진 (리플, 스포트라이트, 골드 컨페티)
+    // 1. 공통 상수 & 전역 상태
     // =========================================================================
     const LOG_STORAGE_KEY = 'auction_log_app_v1';
     const CALC_STORAGE_KEY = 'auction_bid_calc_pro_v2';
     const GIST_CONFIG_KEY = 'auction_log_gist_cfg_v1';
     const GIST_LOG_FILE = 'auction_log_data.json';
     const GIST_CALC_FILE = 'auction_bid_calc_pro.json';
-    const SCHEMA_VERSION = 3;
+    const SCHEMA_VERSION = 2;
 
     let currentAppMode = localStorage.getItem('auction_suite_mode') || 'log';
 
     function uid(prefix = 'id') {
-      return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+      return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    }
+
+    // =========================================================================
+    // 4. 통합 GitHub Gist 클라우드 동기화 & 백업 (localStorage + IndexedDB 이중 백업)
+    // =========================================================================
+    const IDB_NAME = 'auction_suite_persist_db';
+    const IDB_STORE = 'kv';
+
+    function openPersistDB() {
+      return new Promise((resolve, reject) => {
+        if (!window.indexedDB) { reject(new Error('IndexedDB 미지원')); return; }
+        const req = indexedDB.open(IDB_NAME, 1);
+        req.onupgradeneeded = (e) => {
+          const db = e.target.result;
+          if (!db.objectStoreNames.contains(IDB_STORE)) db.createObjectStore(IDB_STORE);
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function idbSet(key, value) {
+      try {
+        const db = await openPersistDB();
+        await new Promise((resolve, reject) => {
+          const tx = db.transaction(IDB_STORE, 'readwrite');
+          tx.objectStore(IDB_STORE).put(value, key);
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => reject(tx.error);
+        });
+      } catch (e) { console.warn('IDB 저장 생략:', e); }
+    }
+
+    async function idbGet(key) {
+      try {
+        const db = await openPersistDB();
+        return await new Promise((resolve, reject) => {
+          const tx = db.transaction(IDB_STORE, 'readonly');
+          const req = tx.objectStore(IDB_STORE).get(key);
+          req.onsuccess = () => resolve(req.result || null);
+          req.onerror = () => reject(req.error);
+        });
+      } catch { return null; }
+    }
+
+    async function idbDelete(key) {
+      try {
+        const db = await openPersistDB();
+        await new Promise((resolve, reject) => {
+          const tx = db.transaction(IDB_STORE, 'readwrite');
+          tx.objectStore(IDB_STORE).delete(key);
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => reject(tx.error);
+        });
+      } catch {}
+    }
+
+    function getGistConfig() {
+      try { return JSON.parse(localStorage.getItem(GIST_CONFIG_KEY)) || {}; }
+      catch { return {}; }
+    }
+
+    function saveGistConfig(cfg) {
+      localStorage.setItem(GIST_CONFIG_KEY, JSON.stringify(cfg));
+      idbSet(GIST_CONFIG_KEY, cfg);
+      if (navigator.storage && typeof navigator.storage.persist === 'function') {
+        navigator.storage.persist().catch(() => {});
+      }
+      updateSyncUI();
+    }
+
+    async function restoreGistConfigFromIDB() {
+      const current = getGistConfig();
+      if (current.token && current.gistId) {
+        // 기존 localStorage 설정도 IndexedDB에 동기화 백업
+        idbSet(GIST_CONFIG_KEY, current);
+        return current;
+      }
+      const backup = await idbGet(GIST_CONFIG_KEY);
+      if (backup && (backup.token || backup.gistId)) {
+        localStorage.setItem(GIST_CONFIG_KEY, JSON.stringify(backup));
+        updateSyncUI();
+        return backup;
+      }
+      return current;
     }
 
     function formatNumber(num) {
@@ -2811,18 +2907,8 @@
     }
 
     // =========================================================================
-    // 4. 통합 GitHub Gist 클라우드 동기화 & 백업
+    // 4. 통합 GitHub Gist 클라우드 동기화 & 백업 (연동 함수)
     // =========================================================================
-    function getGistConfig() {
-      try { return JSON.parse(localStorage.getItem(GIST_CONFIG_KEY)) || {}; }
-      catch { return {}; }
-    }
-
-    function saveGistConfig(cfg) {
-      localStorage.setItem(GIST_CONFIG_KEY, JSON.stringify(cfg));
-      updateSyncUI();
-    }
-
     function triggerAutoPushIfEnabled() {
       const cfg = getGistConfig();
       if (cfg.token && cfg.gistId && cfg.autoSync) {
@@ -2831,8 +2917,108 @@
       }
     }
 
-    function openSyncModal() {
+    // 원클릭 자동 연결 링크 생성 및 복사 (URL 해시 #sync= 사용)
+    async function copyMagicSyncLink() {
       const cfg = getGistConfig();
+      const token = document.getElementById('ghTokenInput')?.value.trim() || cfg.token;
+      const gistId = document.getElementById('ghGistIdInput')?.value.trim() || cfg.gistId;
+      const autoSync = document.getElementById('autoSyncCheck')?.checked ?? !!cfg.autoSync;
+
+      if (!token || !gistId) {
+        await showCustomDialog({
+          title: '연결 정보 필요',
+          message: '먼저 GitHub Token과 Gist ID를 입력하고 동기화 연결을 완료해 주세요.',
+          mode: 'alert'
+        });
+        return;
+      }
+
+      try {
+        const payload = JSON.stringify({ t: token, g: gistId, a: autoSync ? 1 : 0 });
+        const encoded = btoa(unescape(encodeURIComponent(payload)))
+          .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+        const baseUrl = window.location.origin + window.location.pathname;
+        const magicUrl = `${baseUrl}#sync=${encoded}`;
+
+        const temp = document.createElement('textarea');
+        temp.value = magicUrl;
+        temp.setAttribute('readonly', '');
+        temp.style.position = 'fixed';
+        temp.style.opacity = '0';
+        document.body.appendChild(temp);
+        temp.select();
+        let copied = false;
+        try { copied = document.execCommand('copy'); } catch {}
+        document.body.removeChild(temp);
+        if (!copied && navigator.clipboard) {
+          await navigator.clipboard.writeText(magicUrl);
+        }
+
+        showToast('원클릭 자동 연결 링크가 복사되었습니다!');
+        fireConfetti(window.innerWidth / 2, window.innerHeight * 0.35, 32);
+      } catch (err) {
+        await showCustomDialog({ title: '링크 생성 오류', message: err.message, mode: 'alert' });
+      }
+    }
+
+    // 페이지 접속 시 #sync= 해시 자동 감지 -> 저장 -> 즉시 클라우드 불러오기
+    async function handleMagicSyncLink() {
+      const hash = window.location.hash || '';
+      if (!hash.startsWith('#sync=')) return false;
+
+      const encoded = hash.slice(6).trim();
+      // 주소창에서 민감한 토큰 해시 즉시 제거
+      try {
+        history.replaceState(null, '', window.location.pathname + window.location.search);
+      } catch {}
+
+      if (!encoded) return false;
+
+      try {
+        const b64 = encoded.replace(/-/g, '+').replace(/_/g, '/');
+        const pad = b64.length % 4 === 0 ? '' : '='.repeat(4 - (b64.length % 4));
+        const decodedStr = decodeURIComponent(escape(atob(b64 + pad)));
+        const parsed = JSON.parse(decodedStr);
+
+        if (!parsed || !parsed.t || !parsed.g) {
+          throw new Error('유효하지 않은 자동 연결 링크입니다.');
+        }
+
+        const newCfg = {
+          token: String(parsed.t).trim(),
+          gistId: String(parsed.g).trim(),
+          autoSync: Boolean(parsed.a)
+        };
+        saveGistConfig(newCfg);
+
+        showToast('자동 연결 중... 최신 데이터를 불러옵니다.');
+        const data = await fetchGistNoCache(newCfg.gistId, newCfg.token);
+        if (data.files?.[GIST_LOG_FILE]) {
+          logState = migrateLogState(await readGistFileJSON(data.files[GIST_LOG_FILE]));
+          saveLogData(true);
+        }
+        if (data.files?.[GIST_CALC_FILE]) {
+          calcState = migrateCalcState(await readGistFileJSON(data.files[GIST_CALC_FILE]));
+          saveCalcData(true);
+        }
+        selectedDateFilter = null;
+        selectedCaseFilter = 'ALL';
+        newCfg.lastSync = new Date().toLocaleString('ko-KR');
+        saveGistConfig(newCfg);
+
+        renderLogAll();
+        renderCalc(true);
+        showToast(`원클릭 자동 연결 완료! (일지 물건 ${logState.properties.length}건 · 기록 ${logState.records.length}건)`);
+        fireConfetti(window.innerWidth / 2, window.innerHeight * 0.3, 44);
+        return true;
+      } catch (err) {
+        await showCustomDialog({ title: '자동 연결 실패', message: err.message, mode: 'alert' });
+        return false;
+      }
+    }
+
+    async function openSyncModal() {
+      const cfg = await restoreGistConfigFromIDB();
       document.getElementById('ghTokenInput').value = cfg.token || '';
       document.getElementById('ghGistIdInput').value = cfg.gistId || '';
       document.getElementById('autoSyncCheck').checked = !!cfg.autoSync;
@@ -2875,6 +3061,29 @@
       if (cfg.lastSync) lastSync.textContent = `마지막 동기화: ${cfg.lastSync}`;
     }
 
+    // GitHub API 캐시 우회 + 대용량(truncated) 파일 원본 읽기 헬퍼
+    async function fetchGistNoCache(gistId, token) {
+      const res = await fetch(`https://api.github.com/gists/${gistId}?t=${Date.now()}`, {
+        cache: 'no-store',
+        headers: {
+          Authorization: `token ${token}`,
+          Accept: 'application/vnd.github+json'
+        }
+      });
+      if (!res.ok) throw new Error('Gist를 찾을 수 없거나 토큰 권한(gist)이 부족합니다.');
+      return res.json();
+    }
+
+    async function readGistFileJSON(fileObj) {
+      if (!fileObj) return null;
+      if (fileObj.truncated && fileObj.raw_url) {
+        const rawRes = await fetch(`${fileObj.raw_url}?t=${Date.now()}`, { cache: 'no-store' });
+        if (!rawRes.ok) throw new Error('Gist 원본 파일을 불러오지 못했습니다.');
+        return rawRes.json();
+      }
+      return JSON.parse(fileObj.content);
+    }
+
     async function connectAndSyncGist() {
       const token = document.getElementById('ghTokenInput').value.trim();
       let gistId = document.getElementById('ghGistIdInput').value.trim();
@@ -2888,11 +3097,7 @@
       try {
         showToast('GitHub Gist 연결 중...');
         if (gistId) {
-          const res = await fetch(`https://api.github.com/gists/${gistId}`, {
-            headers: { Authorization: `token ${token}` }
-          });
-          if (!res.ok) throw new Error('Gist를 찾을 수 없거나 토큰 권한(gist)이 부족합니다.');
-          const data = await res.json();
+          const data = await fetchGistNoCache(gistId, token);
           const hasLog = Boolean(data.files?.[GIST_LOG_FILE]);
           const hasCalc = Boolean(data.files?.[GIST_CALC_FILE]);
 
@@ -2905,8 +3110,8 @@
               cancelText: '현재 기기 업로드'
             });
             if (pullConfirm) {
-              if (hasLog) { logState = migrateLogState(JSON.parse(data.files[GIST_LOG_FILE].content)); saveLogData(true); }
-              if (hasCalc) { calcState = migrateCalcState(JSON.parse(data.files[GIST_CALC_FILE].content)); saveCalcData(true); }
+              if (hasLog) { logState = migrateLogState(await readGistFileJSON(data.files[GIST_LOG_FILE])); saveLogData(true); }
+              if (hasCalc) { calcState = migrateCalcState(await readGistFileJSON(data.files[GIST_CALC_FILE])); saveCalcData(true); }
             } else {
               saveGistConfig({ token, gistId, autoSync });
               await pushToGist();
@@ -2936,7 +3141,7 @@
         saveGistConfig({ token, gistId, autoSync, lastSync: nowStr });
         renderLogAll();
         renderCalc(false);
-        showToast('GitHub Gist 통합 동기화 완료!');
+        showToast(`동기화 완료! (일지 물건 ${logState.properties.length}건 · 기록 ${logState.records.length}건)`);
         fireConfetti(window.innerWidth / 2, window.innerHeight * 0.3, 36);
       } catch (err) {
         await showCustomDialog({ title: '연결 오류', message: err.message, mode: 'alert' });
@@ -2945,14 +3150,17 @@
 
     async function pushToGist(silent = false) {
       const cfg = getGistConfig();
-      if (!cfg.token || !cfg.gistId) {
+      const token = (silent ? cfg.token : (document.getElementById('ghTokenInput')?.value.trim() || cfg.token));
+      const gistId = (silent ? cfg.gistId : (document.getElementById('ghGistIdInput')?.value.trim() || cfg.gistId));
+      if (!token || !gistId) {
         if (!silent) await showCustomDialog({ title: '연결 필요', message: '먼저 토큰을 입력하고 동기화 연결을 진행해 주세요.', mode: 'alert' });
         return;
       }
       try {
-        const res = await fetch(`https://api.github.com/gists/${cfg.gistId}`, {
+        const res = await fetch(`https://api.github.com/gists/${gistId}`, {
           method: 'PATCH',
-          headers: { Authorization: `token ${cfg.token}`, 'Content-Type': 'application/json' },
+          cache: 'no-store',
+          headers: { Authorization: `token ${token}`, 'Content-Type': 'application/json' },
           body: JSON.stringify({
             files: {
               [GIST_LOG_FILE]: { content: JSON.stringify(logState, null, 2) },
@@ -2961,10 +3169,12 @@
           })
         });
         if (!res.ok) throw new Error('클라우드 저장 실패');
+        cfg.token = token;
+        cfg.gistId = gistId;
         cfg.lastSync = new Date().toLocaleString('ko-KR');
         saveGistConfig(cfg);
         if (!silent) {
-          showToast('경매일지 + 입찰가 계산기 데이터를 클라우드에 저장했습니다.');
+          showToast(`클라우드 저장 완료! (일지 물건 ${logState.properties.length}건 · 기록 ${logState.records.length}건)`);
           fireConfetti(window.innerWidth / 2, window.innerHeight * 0.3, 28);
         }
       } catch (err) {
@@ -2974,31 +3184,31 @@
 
     async function pullFromGist() {
       const cfg = getGistConfig();
-      if (!cfg.token || !cfg.gistId) {
+      const token = document.getElementById('ghTokenInput')?.value.trim() || cfg.token;
+      const gistId = document.getElementById('ghGistIdInput')?.value.trim() || cfg.gistId;
+      if (!token || !gistId) {
         await showCustomDialog({ title: '연결 필요', message: '먼저 토큰과 Gist ID를 연결해 주세요.', mode: 'alert' });
         return;
       }
       try {
-        const res = await fetch(`https://api.github.com/gists/${cfg.gistId}`, {
-          headers: { Authorization: `token ${cfg.token}` }
-        });
-        if (!res.ok) throw new Error('클라우드 데이터 불러오기 실패');
-        const data = await res.json();
+        const data = await fetchGistNoCache(gistId, token);
         if (data.files?.[GIST_LOG_FILE]) {
-          logState = migrateLogState(JSON.parse(data.files[GIST_LOG_FILE].content));
+          logState = migrateLogState(await readGistFileJSON(data.files[GIST_LOG_FILE]));
           saveLogData(true);
         }
         if (data.files?.[GIST_CALC_FILE]) {
-          calcState = migrateCalcState(JSON.parse(data.files[GIST_CALC_FILE].content));
+          calcState = migrateCalcState(await readGistFileJSON(data.files[GIST_CALC_FILE]));
           saveCalcData(true);
         }
         selectedDateFilter = null;
         selectedCaseFilter = 'ALL';
+        cfg.token = token;
+        cfg.gistId = gistId;
         cfg.lastSync = new Date().toLocaleString('ko-KR');
         saveGistConfig(cfg);
         renderLogAll();
         renderCalc(true);
-        showToast('클라우드에서 최신 데이터를 불러왔습니다.');
+        showToast(`최신 데이터 불러오기 완료! (일지 물건 ${logState.properties.length}건 · 기록 ${logState.records.length}건)`);
       } catch (err) {
         await showCustomDialog({ title: '불러오기 오류', message: err.message, mode: 'alert' });
       }
@@ -3008,6 +3218,7 @@
       const ok = await showCustomDialog({ title: '연결 해제', message: '클라우드 동기화 연결을 해제하시겠습니까? (로컬 기기 데이터는 유지됩니다)', mode: 'confirm', confirmText: '해제' });
       if (!ok) return;
       localStorage.removeItem(GIST_CONFIG_KEY);
+      await idbDelete(GIST_CONFIG_KEY);
       document.getElementById('ghTokenInput').value = '';
       document.getElementById('ghGistIdInput').value = '';
       updateSyncUI();
@@ -3121,9 +3332,13 @@
     });
 
     // 앱 부트스트랩
-    window.onload = function () {
+    window.onload = async function () {
       initTheme();
       switchAppMode(currentAppMode);
+      const syncedViaLink = await handleMagicSyncLink();
+      if (!syncedViaLink) {
+        await restoreGistConfigFromIDB();
+      }
       updateSyncUI();
       refreshIcons();
     };
