@@ -6,6 +6,7 @@
   <title>부동산 경매 통합 워크스페이스 | Auction Suite</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
   <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable.min.css" />
   <script>
     tailwind.config = {
@@ -318,6 +319,81 @@
       background: linear-gradient(135deg, #f59e0b, #d97706);
       box-shadow: 0 3px 14px rgba(245, 158, 11, 0.55);
     }
+
+    /* ================= 대출비교계산기 전용 스타일 ================= */
+    .q-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 18px;
+      height: 18px;
+      border-radius: 9999px;
+      background-color: rgba(148, 163, 184, 0.25);
+      color: #475569;
+      font-size: 11px;
+      font-weight: 800;
+      margin-left: 4px;
+      cursor: pointer;
+      border: none;
+      vertical-align: middle;
+      line-height: 1;
+      user-select: none;
+    }
+    .dark .q-badge {
+      background-color: rgba(255, 255, 255, 0.14);
+      color: #cbd5e1;
+    }
+    .q-badge:hover {
+      background-color: #0f766e;
+      color: #ffffff;
+      transform: scale(1.1);
+    }
+    .color-dot-btn {
+      width: 18px;
+      height: 18px;
+      border-radius: 9999px;
+      cursor: pointer;
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+      border: 2px solid transparent;
+    }
+    .color-dot-btn:hover {
+      transform: scale(1.18);
+    }
+    .color-dot-active {
+      border-color: #0f172a;
+      box-shadow: 0 0 0 2px #ffffff inset;
+      transform: scale(1.15);
+    }
+    .dark .color-dot-active {
+      border-color: #ffffff;
+      box-shadow: 0 0 0 2px #161a22 inset;
+    }
+    .matrix-winner {
+      border: 2px solid #0f766e !important;
+      background-color: rgba(16, 185, 129, 0.12) !important;
+      color: #065f46 !important;
+      font-weight: 800 !important;
+    }
+    .dark .matrix-winner {
+      border-color: #14b8a6 !important;
+      background-color: rgba(20, 184, 166, 0.2) !important;
+      color: #5eead4 !important;
+    }
+    .interactive-chart-svg {
+      touch-action: pan-y;
+      cursor: ew-resize;
+    }
+    .exporting-jpg .no-export {
+      display: none !important;
+    }
+    .exporting-jpg {
+      background-color: #f3f6fb !important;
+      padding: 20px !important;
+      border-radius: 24px !important;
+    }
+    .dark .exporting-jpg {
+      background-color: #0b0e14 !important;
+    }
   </style>
 </head>
 <body class="bg-[#f3f6fb] text-[#111827] dark:bg-[#0b0e14] dark:text-[#f3f4f6] min-h-screen transition-colors duration-300">
@@ -348,13 +424,17 @@
 
       <!-- 데스크탑/태블릿 파트 전환 세그먼트 -->
       <nav class="hidden md:flex items-center bg-gray-100/90 dark:bg-white/5 p-1.5 rounded-2xl border border-gray-200/70 dark:border-white/10">
-        <button id="navLogBtn" onclick="switchAppMode('log')" class="flex items-center gap-2 px-5 py-2 rounded-xl text-sm font-bold transition-all">
+        <button id="navLogBtn" onclick="switchAppMode('log')" class="flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold transition-all">
           <i data-lucide="book-open-text" class="w-4 h-4"></i>
           <span>경매일지</span>
         </button>
-        <button id="navCalcBtn" onclick="switchAppMode('calc')" class="flex items-center gap-2 px-5 py-2 rounded-xl text-sm font-bold transition-all">
+        <button id="navCalcBtn" onclick="switchAppMode('calc')" class="flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold transition-all">
           <i data-lucide="calculator" class="w-4 h-4"></i>
           <span>입찰가 계산기</span>
+        </button>
+        <button id="navLoanBtn" onclick="switchAppMode('loan')" class="flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold transition-all">
+          <i data-lucide="landmark" class="w-4 h-4"></i>
+          <span>대출비교</span>
         </button>
       </nav>
 
@@ -382,14 +462,18 @@
 
     <!-- 모바일 전용 파트 전환 세그먼트 바 -->
     <div class="md:hidden px-4 pb-3">
-      <div class="grid grid-cols-2 gap-1.5 bg-gray-100/90 dark:bg-white/5 p-1 rounded-2xl border border-gray-200/60 dark:border-white/10">
-        <button id="mobNavLogBtn" onclick="switchAppMode('log')" class="flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-extrabold transition-all">
+      <div class="grid grid-cols-3 gap-1.5 bg-gray-100/90 dark:bg-white/5 p-1 rounded-2xl border border-gray-200/60 dark:border-white/10">
+        <button id="mobNavLogBtn" onclick="switchAppMode('log')" class="flex items-center justify-center gap-1 py-2 rounded-xl text-xs font-extrabold transition-all">
           <i data-lucide="book-open-text" class="w-3.5 h-3.5"></i>
           <span>경매일지</span>
         </button>
-        <button id="mobNavCalcBtn" onclick="switchAppMode('calc')" class="flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-extrabold transition-all">
+        <button id="mobNavCalcBtn" onclick="switchAppMode('calc')" class="flex items-center justify-center gap-1 py-2 rounded-xl text-xs font-extrabold transition-all">
           <i data-lucide="calculator" class="w-3.5 h-3.5"></i>
-          <span>입찰가 계산기</span>
+          <span>입찰가</span>
+        </button>
+        <button id="mobNavLoanBtn" onclick="switchAppMode('loan')" class="flex items-center justify-center gap-1 py-2 rounded-xl text-xs font-extrabold transition-all">
+          <i data-lucide="landmark" class="w-3.5 h-3.5"></i>
+          <span>대출비교</span>
         </button>
       </div>
     </div>
@@ -691,13 +775,247 @@
     </div>
   </main>
 
+  <!-- ===================================================================== -->
+  <!-- PART 3: 대출비교계산기 (LOAN COMPARISON VIEW)                           -->
+  <!-- ===================================================================== -->
+  <main id="loanView" class="hidden max-w-[1440px] mx-auto px-4 sm:px-6 pt-5 sm:pt-7 pb-28 sm:pb-16 space-y-6">
+    <div id="loanCaptureArea" class="space-y-6">
+
+      <!-- 상단 타이틀 & 퀵 액션 바 -->
+      <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+        <div>
+          <div class="inline-flex items-center gap-2 mb-1.5 flex-wrap">
+            <span id="loanPropertyBadgeDisplay" class="px-3 py-1 rounded-full text-xs font-extrabold bg-teal-700 text-white">기본 물건 비교</span>
+            <span class="px-2.5 py-0.5 rounded-xl text-[11px] font-extrabold bg-emerald-100/90 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-300/80 dark:border-emerald-700/60">자동 저장</span>
+            <span id="loanTimestampDisplay" class="text-xs text-gray-400"></span>
+          </div>
+          <h2 class="text-2xl sm:text-3xl font-black tracking-tight text-gray-900 dark:text-white">대출비교계산기</h2>
+          <p class="mt-1 text-xs sm:text-sm text-gray-500 dark:text-gray-400 leading-relaxed">
+            보유기간 중 <strong class="text-gray-800 dark:text-gray-200">누적 이자 + 중도상환 수수료</strong>와 대출 차액의 <strong class="text-teal-600 dark:text-teal-400">예금 이자(기회비용)</strong>까지 합산해 실질 총비용을 비교합니다.
+          </p>
+        </div>
+
+        <div class="no-export flex flex-wrap items-center gap-2">
+          <button type="button" onclick="exportLoanToJpg(false)" class="btn-shine inline-flex items-center gap-1.5 px-3.5 py-2 rounded-2xl text-xs font-extrabold bg-teal-700 hover:bg-teal-800 text-white shadow-sm">
+            <i data-lucide="image-down" class="w-3.5 h-3.5"></i>
+            <span>JPG 저장</span>
+          </button>
+          <button type="button" onclick="openLoanHelpModal('repayment_all')" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-2xl text-xs font-extrabold bg-white/85 dark:bg-white/5 border border-gray-200/80 dark:border-white/10 text-gray-600 dark:text-gray-300 hover:border-teal-500">
+            <i data-lucide="help-circle" class="w-3.5 h-3.5 text-teal-600 dark:text-teal-400"></i>
+            <span>상환방식 · 기회비용 해설</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 물건 선택 바 (선택 즉시 전환 · 수정 즉시 자동 저장) -->
+      <div class="no-export flex items-center justify-between gap-3 flex-wrap">
+        <div class="flex items-center gap-2 overflow-x-auto no-scrollbar py-1" id="loanPropertyTabsBar"></div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button type="button" onclick="addNewLoanProperty()" class="px-3.5 py-2 rounded-2xl text-xs font-extrabold bg-white/85 dark:bg-white/5 border border-gray-200/80 dark:border-white/10 hover:bg-white dark:hover:bg-white/10 text-gray-700 dark:text-gray-200 flex items-center gap-1.5">
+            <i data-lucide="plus" class="w-3.5 h-3.5 text-teal-600 dark:text-teal-400"></i>
+            <span>새 물건</span>
+          </button>
+          <button type="button" onclick="duplicateCurrentLoanProperty()" title="현재 물건 복제" class="p-2 rounded-2xl bg-white/85 dark:bg-white/5 border border-gray-200/80 dark:border-white/10 hover:bg-white dark:hover:bg-white/10 text-gray-500 dark:text-gray-300">
+            <i data-lucide="copy" class="w-4 h-4"></i>
+          </button>
+          <button type="button" onclick="deleteCurrentLoanProperty()" title="현재 물건 삭제" class="p-2 rounded-2xl bg-white/85 dark:bg-white/5 border border-gray-200/80 dark:border-white/10 hover:bg-red-50 dark:hover:bg-red-950/40 text-gray-500 hover:text-red-500">
+            <i data-lucide="trash-2" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- 1. 기본 물건 & 보유기간 설정 -->
+      <section class="glass-panel rounded-3xl p-5 sm:p-6">
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4 sm:gap-5">
+          <!-- 물건명 -->
+          <div>
+            <label class="block text-xs font-extrabold text-gray-500 dark:text-gray-400 mb-1.5">
+              아파트 / 물건명 메모
+              <button type="button" onclick="openLoanHelpModal('property_name')" class="q-badge" title="설명 보기">?</button>
+            </label>
+            <input type="text" id="loanPropertyName" placeholder="예: 창녕 코아루더파크 84㎡" oninput="handleLoanInputChange()"
+              class="w-full px-3.5 py-2.5 rounded-2xl bg-gray-100/80 dark:bg-white/5 border border-gray-200/70 dark:border-white/10 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-teal-600" />
+            <p class="mt-1.5 text-[11px] text-gray-400">수정 즉시 자동 저장됩니다.</p>
+          </div>
+
+          <!-- 낙찰가 / 매수가 -->
+          <div>
+            <label class="block text-xs font-extrabold text-gray-500 dark:text-gray-400 mb-1.5">
+              낙찰가 / 매수가 (만원)
+              <button type="button" onclick="openLoanHelpModal('property_price')" class="q-badge" title="설명 보기">?</button>
+            </label>
+            <input type="number" id="loanPropertyPrice" min="100" step="100" oninput="handleLoanPriceChange()"
+              class="w-full px-3.5 py-2.5 rounded-2xl bg-gray-100/80 dark:bg-white/5 border border-gray-200/70 dark:border-white/10 text-sm font-extrabold tabular-nums focus:outline-none focus:ring-2 focus:ring-teal-600" />
+            <div class="mt-1.5 flex items-center justify-between gap-1">
+              <span id="loanPropertyPriceKorean" class="text-[11px] font-extrabold text-teal-600 dark:text-teal-400">3억 5,000만원</span>
+              <div class="no-export flex gap-1">
+                <button type="button" onclick="adjustLoanPrice(-1000)" class="px-1.5 py-0.5 text-[10px] font-bold bg-gray-100 dark:bg-white/10 rounded-lg text-gray-600 dark:text-gray-300">-1천</button>
+                <button type="button" onclick="adjustLoanPrice(1000)" class="px-1.5 py-0.5 text-[10px] font-bold bg-gray-100 dark:bg-white/10 rounded-lg text-gray-600 dark:text-gray-300">+1천</button>
+                <button type="button" onclick="adjustLoanPrice(5000)" class="px-1.5 py-0.5 text-[10px] font-bold bg-gray-100 dark:bg-white/10 rounded-lg text-gray-600 dark:text-gray-300">+5천</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- 보유기간 -->
+          <div>
+            <div class="flex items-center justify-between mb-1.5">
+              <label class="text-xs font-extrabold text-gray-500 dark:text-gray-400">
+                보유기간 (개월)
+                <button type="button" onclick="openLoanHelpModal('holding_months')" class="q-badge" title="설명 보기">?</button>
+              </label>
+              <span id="loanHoldingMonthsLabel" class="text-[11px] font-extrabold text-teal-700 dark:text-teal-300 bg-teal-50 dark:bg-teal-950/60 px-2 py-0.5 rounded-lg tabular-nums">6개월</span>
+            </div>
+            <input type="number" id="loanHoldingMonths" min="1" max="120" step="1" oninput="syncLoanHoldingSlider(this.value)"
+              class="w-full px-3.5 py-2.5 rounded-2xl bg-gray-100/80 dark:bg-white/5 border border-gray-200/70 dark:border-white/10 text-sm font-extrabold tabular-nums focus:outline-none focus:ring-2 focus:ring-teal-600" />
+            <div class="mt-2 no-export">
+              <input type="range" id="loanHoldingMonthsSlider" min="1" max="60" value="6" oninput="syncLoanHoldingInput(this.value)"
+                class="bid-slider no-press w-full" />
+            </div>
+          </div>
+
+          <!-- 취득세 + 법무비 -->
+          <div>
+            <div class="flex items-center justify-between mb-1.5">
+              <label class="text-xs font-extrabold text-gray-500 dark:text-gray-400">
+                취득·법무비 (만원)
+                <button type="button" onclick="openLoanHelpModal('acq_cost')" class="q-badge" title="설명 보기">?</button>
+              </label>
+              <label class="no-export inline-flex items-center gap-1 text-[11px] font-bold text-gray-500 dark:text-gray-400 cursor-pointer">
+                <input type="checkbox" id="loanAutoAcqCost" checked onchange="handleLoanPriceChange()" class="rounded text-teal-600" />
+                <span>1.4% 자동</span>
+              </label>
+            </div>
+            <input type="number" id="loanAcqCost" min="0" step="10" oninput="handleLoanManualAcqChange()"
+              class="w-full px-3.5 py-2.5 rounded-2xl bg-gray-100/80 dark:bg-white/5 border border-gray-200/70 dark:border-white/10 text-sm font-extrabold tabular-nums focus:outline-none focus:ring-2 focus:ring-teal-600" />
+            <p class="mt-1.5 text-[11px] text-gray-400">낙찰가 1.4% 자동 계산</p>
+          </div>
+
+          <!-- 예금 금리 (기회비용) -->
+          <div>
+            <label class="block text-xs font-extrabold text-teal-700 dark:text-teal-400 mb-1.5">
+              예금 금리 (기회비용, 연 %)
+              <button type="button" onclick="openLoanHelpModal('deposit_rate')" class="q-badge" title="설명 보기">?</button>
+            </label>
+            <input type="number" id="loanDepositRate" min="0" max="20" step="0.1" oninput="handleLoanDepositRateChange()"
+              class="w-full px-3.5 py-2.5 rounded-2xl bg-teal-50/70 dark:bg-teal-950/35 border border-teal-300/80 dark:border-teal-700/60 text-sm font-extrabold tabular-nums focus:outline-none focus:ring-2 focus:ring-teal-600" />
+            <p class="mt-1.5 text-[11px] text-gray-400">대출 차액의 예금 이자 수익률</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. 비교할 대출 상품 카드 목록 -->
+      <section class="space-y-3.5">
+        <div class="flex flex-wrap items-center justify-between gap-2 px-1">
+          <div class="flex items-center gap-2">
+            <h3 class="text-base sm:text-lg font-extrabold text-gray-900 dark:text-white">비교할 대출 상품</h3>
+            <span id="loanCountBadge" class="px-2.5 py-0.5 text-xs font-extrabold rounded-full bg-gray-200/80 dark:bg-white/10 text-gray-700 dark:text-gray-300 tabular-nums">3개 비교 중</span>
+          </div>
+          <button type="button" onclick="addLoanItem()" class="no-export btn-shine inline-flex items-center gap-1.5 px-4 py-2 rounded-2xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-extrabold shadow-md shadow-teal-700/20">
+            <i data-lucide="plus" class="w-4 h-4"></i>
+            <span>비교 대출 추가하기</span>
+          </button>
+        </div>
+
+        <div id="loanCardsContainer" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5"></div>
+      </section>
+
+      <!-- 3. 결과 요약 & 상세 비교표 -->
+      <section class="glass-panel rounded-3xl p-5 sm:p-6">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+          <h3 class="text-lg sm:text-xl font-extrabold text-gray-900 dark:text-white flex items-center gap-1.5">
+            <span>비교 결과</span>
+            <button type="button" onclick="openLoanHelpModal('result_summary')" class="q-badge">?</button>
+          </h3>
+          <span class="text-xs font-semibold text-gray-400">실질 총비용 = (누적 이자 + 중도상환수수료) - 예금 이자(기회비용)</span>
+        </div>
+
+        <div id="loanHeadlineSummary" class="space-y-3 mb-5"></div>
+
+        <div class="overflow-x-auto rounded-2xl border border-gray-200/70 dark:border-white/10">
+          <table class="w-full text-left border-collapse min-w-[860px]">
+            <thead>
+              <tr class="border-b border-gray-200/70 dark:border-white/10 bg-gray-50/80 dark:bg-white/5 text-xs font-extrabold text-gray-500 dark:text-gray-400">
+                <th class="py-3.5 px-3.5">대출</th>
+                <th class="py-3.5 px-2.5">상환 방식</th>
+                <th class="py-3.5 px-2.5 text-right">대출액</th>
+                <th class="py-3.5 px-2.5 text-right">여유자금 <button type="button" onclick="openLoanHelpModal('extra_cash')" class="q-badge">?</button></th>
+                <th class="py-3.5 px-2.5 text-right">월 평균 / 총지출 <button type="button" onclick="openLoanHelpModal('monthly_payment')" class="q-badge">?</button></th>
+                <th class="py-3.5 px-2.5 text-right">누적 이자</th>
+                <th class="py-3.5 px-2.5 text-right">중도수수료</th>
+                <th class="py-3.5 px-2.5 text-right text-blue-600 dark:text-blue-400">예금 이자 <button type="button" onclick="openLoanHelpModal('deposit_benefit')" class="q-badge">?</button></th>
+                <th class="py-3.5 px-3.5 text-right text-gray-900 dark:text-white">실질 총비용 <button type="button" onclick="openLoanHelpModal('real_cost')" class="q-badge">?</button></th>
+              </tr>
+            </thead>
+            <tbody id="loanResultTableBody" class="divide-y divide-gray-100 dark:divide-white/5 text-sm tabular-nums"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- 4. 인터랙티브 보유기간별 그래프 & 매도 시점 매트릭스 -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <section class="lg:col-span-7 glass-panel rounded-3xl p-5 sm:p-6 flex flex-col justify-between">
+          <div>
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3">
+              <div>
+                <h3 class="text-lg font-extrabold text-gray-900 dark:text-white flex items-center gap-1.5">
+                  <span>보유기간별 실질 총비용</span>
+                  <button type="button" onclick="openLoanHelpModal('chart_guide')" class="q-badge">?</button>
+                </h3>
+                <p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">세로 점선을 좌우로 드래그하면 개월별 수치가 실시간 비교됩니다.</p>
+              </div>
+              <div class="no-export flex items-center gap-1 bg-gray-100 dark:bg-white/5 p-1 rounded-2xl border border-gray-200/60 dark:border-white/10 self-start sm:self-auto">
+                <button type="button" onclick="setLoanChartMaxMonths(12)" id="loanZoomBtn_12" class="px-2.5 py-1 rounded-xl text-xs font-extrabold">12개월</button>
+                <button type="button" onclick="setLoanChartMaxMonths(24)" id="loanZoomBtn_24" class="px-2.5 py-1 rounded-xl text-xs font-extrabold">24개월</button>
+                <button type="button" onclick="setLoanChartMaxMonths(36)" id="loanZoomBtn_36" class="px-2.5 py-1 rounded-xl text-xs font-extrabold">36개월</button>
+                <button type="button" onclick="setLoanChartMaxMonths(60)" id="loanZoomBtn_60" class="px-2.5 py-1 rounded-xl text-xs font-extrabold">60개월</button>
+              </div>
+            </div>
+
+            <div id="loanIntervalBadges" class="flex flex-wrap gap-2 mb-4"></div>
+            <div id="loanChartInspector" class="mb-3 p-3.5 rounded-2xl bg-gray-50/90 dark:bg-white/5 border border-gray-200/70 dark:border-white/10"></div>
+          </div>
+
+          <div class="w-full overflow-hidden my-1">
+            <div id="loanChartWrapper" class="w-full aspect-[16/10] sm:aspect-[16/9] relative select-none"></div>
+          </div>
+
+          <div class="mt-3 pt-2.5 border-t border-gray-200/60 dark:border-white/10 flex flex-wrap items-center justify-between gap-2">
+            <p class="text-xs text-gray-500 dark:text-gray-400">선이 아래에 있을수록 해당 보유기간에 실질비용이 저렴합니다.</p>
+            <div class="no-export flex items-center gap-1.5">
+              <button type="button" onclick="stepLoanHoldingMonth(-1)" class="px-3 py-1 rounded-xl bg-gray-100 dark:bg-white/10 text-xs font-extrabold text-gray-700 dark:text-gray-200">-1개월</button>
+              <button type="button" onclick="stepLoanHoldingMonth(1)" class="px-3 py-1 rounded-xl bg-gray-100 dark:bg-white/10 text-xs font-extrabold text-gray-700 dark:text-gray-200">+1개월</button>
+            </div>
+          </div>
+        </section>
+
+        <section class="lg:col-span-5 glass-panel rounded-3xl p-5 sm:p-6 flex flex-col justify-between">
+          <div>
+            <h3 class="text-lg font-extrabold text-gray-900 dark:text-white mb-1.5 flex items-center gap-1.5">
+              <span>매도 시점이 달라지면</span>
+              <button type="button" onclick="openLoanHelpModal('matrix_guide')" class="q-badge">?</button>
+            </h3>
+            <p class="text-xs text-gray-500 dark:text-gray-400 mb-4 leading-relaxed">
+              매도 시점에 따라 실질비용이 어떻게 달라지는지 비교합니다. 초록색 강조 칸이 해당 기간 최저 비용 대출입니다.
+            </p>
+            <div class="overflow-x-auto">
+              <table class="w-full text-sm border-collapse min-w-[380px]">
+                <thead id="loanMatrixHead"></thead>
+                <tbody id="loanMatrixBody" class="divide-y divide-gray-100 dark:divide-white/5 tabular-nums"></tbody>
+              </table>
+            </div>
+          </div>
+          <div id="loanMatrixFootnote" class="mt-4 pt-3 border-t border-gray-200/60 dark:border-white/10 text-xs text-gray-600 dark:text-gray-300 leading-relaxed"></div>
+        </section>
+      </div>
+    </div>
+  </main>
   <!-- 모바일 플로팅 액션 버튼 -->
   <button onclick="handleHeaderPrimaryAction()" aria-label="추가" class="sm:hidden btn-shine fixed bottom-6 right-5 z-30 w-14 h-14 rounded-full bg-gradient-to-br from-[#3182f6] to-[#1d4ed8] text-white shadow-[0_10px_28px_rgba(49,130,246,0.5)] flex items-center justify-center">
     <i data-lucide="plus" class="w-7 h-7"></i>
   </button>
 
   <!-- ================= 모달 1: 경매 기록 추가/수정 ================= -->
-  <div id="recordModal" onclick="if(event.target===this) closeRecordModal()" class="animate-backdrop fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-black/55 backdrop-blur-sm p-0 sm:p-4">
+  <div id="recordModal" class="animate-backdrop fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-black/55 backdrop-blur-sm p-0 sm:p-4">
     <div class="animate-sheet bg-white dark:bg-[#161a22] w-full sm:max-w-lg rounded-t-[32px] sm:rounded-[32px] p-6 shadow-2xl border-t sm:border border-gray-200/80 dark:border-white/10 max-h-[92vh] overflow-y-auto">
       <div class="w-12 h-1.5 bg-gray-300 dark:bg-gray-700 rounded-full mx-auto mb-4 sm:hidden"></div>
       <div class="flex items-center justify-between mb-5">
@@ -809,7 +1127,7 @@
   </div>
 
   <!-- ================= 모달 2: 물건 등록/수정 ================= -->
-  <div id="propertyModal" onclick="if(event.target===this) closePropertyModal()" class="animate-backdrop fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-black/55 backdrop-blur-sm p-0 sm:p-4">
+  <div id="propertyModal" class="animate-backdrop fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-black/55 backdrop-blur-sm p-0 sm:p-4">
     <div class="animate-sheet bg-white dark:bg-[#161a22] w-full sm:max-w-md rounded-t-[32px] sm:rounded-[32px] p-6 shadow-2xl border-t sm:border border-gray-200/80 dark:border-white/10">
       <div class="w-12 h-1.5 bg-gray-300 dark:bg-gray-700 rounded-full mx-auto mb-4 sm:hidden"></div>
       <div class="flex items-center justify-between mb-5">
@@ -855,7 +1173,7 @@
   </div>
 
   <!-- ================= 모달 3: 통합 GitHub Gist 동기화 & 백업 ================= -->
-  <div id="syncModal" onclick="if(event.target===this) closeSyncModal()" class="animate-backdrop fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-black/55 backdrop-blur-sm p-0 sm:p-4">
+  <div id="syncModal" class="animate-backdrop fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-black/55 backdrop-blur-sm p-0 sm:p-4">
     <div class="animate-sheet bg-white dark:bg-[#161a22] w-full sm:max-w-lg rounded-t-[32px] sm:rounded-[32px] p-6 shadow-2xl border-t sm:border border-gray-200/80 dark:border-white/10 max-h-[92vh] overflow-y-auto">
       <div class="w-12 h-1.5 bg-gray-300 dark:bg-gray-700 rounded-full mx-auto mb-4 sm:hidden"></div>
       <div class="flex items-center justify-between mb-5">
@@ -876,7 +1194,7 @@
           </div>
 
           <p class="text-xs text-gray-500 dark:text-gray-400 leading-relaxed">
-            하나의 비공개 Gist에 <b>경매일지</b>와 <b>입찰가 계산기</b> 데이터를 함께 저장해 PC와 모바일 간 실시간으로 동기화합니다. (<code class="px-1.5 py-0.5 bg-gray-200 dark:bg-white/10 rounded">gist</code> 권한 토큰 필요)
+            하나의 비공개 Gist에 <b>경매일지</b>, <b>입찰가 계산기</b>, <b>대출비교</b> 데이터를 함께 저장해 PC와 모바일 간 실시간으로 동기화합니다. (<code class="px-1.5 py-0.5 bg-gray-200 dark:bg-white/10 rounded">gist</code> 권한 토큰 필요)
           </p>
 
           <div>
@@ -959,7 +1277,7 @@
   </div>
 
   <!-- ================= 모달 5: 첨부 사진 확대 라이트박스 ================= -->
-  <div id="photoLightboxModal" onclick="if(event.target===this) closePhotoLightbox()" class="animate-backdrop fixed inset-0 z-[90] hidden flex-col items-center justify-center bg-black/90 backdrop-blur-md p-4">
+  <div id="photoLightboxModal" class="animate-backdrop fixed inset-0 z-[90] hidden flex-col items-center justify-center bg-black/90 backdrop-blur-md p-4">
     <div class="w-full max-w-4xl flex items-center justify-between text-white mb-3 px-1">
       <div class="flex items-center gap-2 min-w-0">
         <span id="lightboxCounter" class="text-xs font-extrabold px-2.5 py-1 rounded-full bg-white/15 tabular-nums">1 / 1</span>
@@ -981,6 +1299,25 @@
     </div>
   </div>
 
+  <!-- ================= 모달 6: 대출비교 도움말 (?) ================= -->
+  <div id="loanHelpModal" class="animate-backdrop fixed inset-0 z-[75] hidden items-end sm:items-center justify-center bg-black/55 backdrop-blur-sm p-0 sm:p-4">
+    <div class="animate-sheet bg-white dark:bg-[#161a22] w-full sm:max-w-lg rounded-t-[32px] sm:rounded-[32px] p-6 shadow-2xl border-t sm:border border-gray-200/80 dark:border-white/10 max-h-[85vh] overflow-y-auto">
+      <div class="flex items-center justify-between mb-4">
+        <div class="flex items-center gap-2">
+          <span class="w-6 h-6 rounded-full bg-teal-700 text-white text-xs font-extrabold flex items-center justify-center">?</span>
+          <h3 id="loanHelpModalTitle" class="text-lg font-extrabold">항목 상세 설명</h3>
+        </div>
+        <button type="button" onclick="closeLoanHelpModal()" class="p-2 rounded-full text-gray-400 hover:bg-gray-100 dark:hover:bg-white/10">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div id="loanHelpModalBody" class="text-sm text-gray-600 dark:text-gray-300 space-y-3 leading-relaxed"></div>
+      <div class="mt-5 flex justify-end">
+        <button type="button" onclick="closeLoanHelpModal()" class="btn-shine px-5 py-2.5 rounded-2xl bg-teal-700 text-white text-xs font-extrabold">이해했습니다</button>
+      </div>
+    </div>
+  </div>
+
   <!-- 토스트 알림 -->
   <div id="toast" class="fixed bottom-24 sm:bottom-8 left-1/2 -translate-x-1/2 z-[80] hidden px-5 py-3 rounded-full bg-[#111827]/95 dark:bg-white/95 text-white dark:text-gray-900 text-xs font-extrabold shadow-xl backdrop-blur-md"></div>
 
@@ -990,15 +1327,64 @@
     // =========================================================================
     const LOG_STORAGE_KEY = 'auction_log_app_v1';
     const CALC_STORAGE_KEY = 'auction_bid_calc_pro_v2';
+    const LOAN_STORAGE_KEY = 'loan_calc_working_state_v2';
+    const LOAN_PRESETS_KEY = 'loan_calc_pro_presets_v3';
+    const LOAN_ACTIVE_PRESET_KEY = 'loan_calc_active_preset_id_v2';
     const GIST_CONFIG_KEY = 'auction_log_gist_cfg_v1';
     const GIST_LOG_FILE = 'auction_log_data.json';
     const GIST_CALC_FILE = 'auction_bid_calc_pro.json';
+    const GIST_LOAN_FILE = 'auction_loan_calc.json';
     const SCHEMA_VERSION = 2;
 
     let currentAppMode = localStorage.getItem('auction_suite_mode') || 'log';
 
     function uid(prefix = 'id') {
-      return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+      return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+    }
+
+    // 앱 모드 전환 (경매일지 <-> 입찰가 계산기 <-> 대출비교)
+    function switchAppMode(mode) {
+      if (!['log', 'calc', 'loan'].includes(mode)) mode = 'log';
+      currentAppMode = mode;
+      localStorage.setItem('auction_suite_mode', mode);
+      const isLog = mode === 'log';
+      const isCalc = mode === 'calc';
+      const isLoan = mode === 'loan';
+
+      document.getElementById('logView').classList.toggle('hidden', !isLog);
+      document.getElementById('calcView').classList.toggle('hidden', !isCalc);
+      document.getElementById('loanView').classList.toggle('hidden', !isLoan);
+
+      const activeDesk = 'flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-extrabold bg-white dark:bg-[#1e2430] text-[#3182f6] dark:text-blue-400 shadow-sm';
+      const idleDesk = 'flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white';
+      document.getElementById('navLogBtn').className = isLog ? activeDesk : idleDesk;
+      document.getElementById('navCalcBtn').className = isCalc ? activeDesk : idleDesk;
+      document.getElementById('navLoanBtn').className = isLoan ? activeDesk : idleDesk;
+
+      const activeMob = 'flex items-center justify-center gap-1 py-2 rounded-xl text-xs font-extrabold bg-white dark:bg-[#1e2430] text-[#3182f6] dark:text-blue-400 shadow-sm';
+      const idleMob = 'flex items-center justify-center gap-1 py-2 rounded-xl text-xs font-bold text-gray-500 dark:text-gray-400';
+      document.getElementById('mobNavLogBtn').className = isLog ? activeMob : idleMob;
+      document.getElementById('mobNavCalcBtn').className = isCalc ? activeMob : idleMob;
+      document.getElementById('mobNavLoanBtn').className = isLoan ? activeMob : idleMob;
+
+      document.getElementById('headerPrimaryBtnText').textContent = isLog ? '기록 추가' : (isCalc ? '새 물건 추가' : '비교 대출 추가');
+
+      if (isLog) {
+        renderLogAll();
+      } else if (isCalc) {
+        document.getElementById('headerSubtitle').textContent = '사건번호별 입찰가 옵션 비교 · 최종 입찰가 확정';
+        renderCalc(true);
+      } else {
+        document.getElementById('headerSubtitle').textContent = '보유기간 · 상환방식 · 예금 기회비용 대출 비교';
+        renderLoanAll();
+      }
+      refreshIcons();
+    }
+
+    function handleHeaderPrimaryAction() {
+      if (currentAppMode === 'log') openRecordModal();
+      else if (currentAppMode === 'calc') addCaseGroup();
+      else addLoanItem();
     }
 
     // =========================================================================
@@ -1316,41 +1702,6 @@
         confettiAnimating = false;
         ctx.clearRect(0, 0, canvas.width, canvas.height);
       }
-    }
-
-    // 앱 모드 전환 (경매일지 <-> 입찰가 계산기)
-    function switchAppMode(mode) {
-      currentAppMode = mode;
-      localStorage.setItem('auction_suite_mode', mode);
-      const isLog = mode === 'log';
-
-      document.getElementById('logView').classList.toggle('hidden', !isLog);
-      document.getElementById('calcView').classList.toggle('hidden', isLog);
-
-      const activeDesk = 'flex items-center gap-2 px-5 py-2 rounded-xl text-sm font-extrabold bg-white dark:bg-[#1e2430] text-[#3182f6] dark:text-blue-400 shadow-sm';
-      const idleDesk = 'flex items-center gap-2 px-5 py-2 rounded-xl text-sm font-bold text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white';
-      document.getElementById('navLogBtn').className = isLog ? activeDesk : idleDesk;
-      document.getElementById('navCalcBtn').className = !isLog ? activeDesk : idleDesk;
-
-      const activeMob = 'flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-extrabold bg-white dark:bg-[#1e2430] text-[#3182f6] dark:text-blue-400 shadow-sm';
-      const idleMob = 'flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-bold text-gray-500 dark:text-gray-400';
-      document.getElementById('mobNavLogBtn').className = isLog ? activeMob : idleMob;
-      document.getElementById('mobNavCalcBtn').className = !isLog ? activeMob : idleMob;
-
-      document.getElementById('headerPrimaryBtnText').textContent = isLog ? '기록 추가' : '새 물건 추가';
-
-      if (isLog) {
-        renderLogAll();
-      } else {
-        document.getElementById('headerSubtitle').textContent = '사건번호별 입찰가 옵션 비교 · 최종 입찰가 확정';
-        renderCalc(true);
-      }
-      refreshIcons();
-    }
-
-    function handleHeaderPrimaryAction() {
-      if (currentAppMode === 'log') openRecordModal();
-      else addCaseGroup();
     }
 
     // =========================================================================
@@ -2664,939 +3015,1033 @@
         showToast('물건 정보가 수정되었습니다.');
       } else {
         const newId = uid('prop');
-        logState.properties.unshift({ id: newId, name, caseNo, status, bidAmount });
-        logState.activePropertyId = newId;
-        selectedDateFilter = null;
-        showToast('새 물건이 등록되었습니다.');
-      }
-      saveLogData();
-      closePropertyModal();
-      renderLogAll();
-    }
-
-    async function deleteCurrentProperty() {
-      if (logState.properties.length <= 1) {
-        await showCustomDialog({ title: '삭제 불가', message: '최소 1개의 물건은 유지해야 합니다.', mode: 'alert' });
-        return;
-      }
-      const prop = getCurrentProperty();
-      const ok = await showCustomDialog({
-        title: '물건 삭제',
-        message: `'${prop.name}' 물건과 모든 하위 기록을 삭제하시겠습니까?`,
-        mode: 'confirm',
-        confirmText: '삭제'
-      });
-      if (!ok) return;
-
-      logState.properties = logState.properties.filter(p => p.id !== prop.id);
-      logState.records = logState.records.filter(r => r.propertyId !== prop.id);
-      logState.specialExpenses = (logState.specialExpenses || []).filter(se => se.propertyId !== prop.id);
-      logState.activePropertyId = logState.properties[0].id;
-      selectedDateFilter = null;
-      saveLogData();
-      closePropertyModal();
-      renderLogAll();
-      showToast('물건이 삭제되었습니다.');
-    }
-
-    // =========================================================================
-    // 3. PART 2: 입찰가 시나리오 계산기 (BID CALCULATOR)
-    // =========================================================================
-    const DEFAULT_RATES = {
-      acqTaxRate: 2.0,
-      financeRate: 2.0,
-      brokerageRate: 0.4,
-      loanRate: 70,
-      capGainsTaxRate: 6
-    };
-
-    const CAP_GAINS_PRESETS = [6, 15, 24, 35, 38, 40, 42, 45];
-
-    const INTERIOR_KEYS = [
-      { key: 'bath', label: '화장실' },
-      { key: 'wallpaper', label: '도배' },
-      { key: 'paint', label: '도색' },
-      { key: 'electric', label: '전기' },
-      { key: 'kitchen', label: '부엌' },
-      { key: 'entrance', label: '신발장/중문' },
-      { key: 'etc', label: '기타' }
-    ];
-
-    let calcState = null;
-    let selectedCaseFilter = 'ALL';
-    let onlyFinal = false;
-    let calcViewMode = 'cards';
-
-    function makeOption(overrides = {}) {
-      const rates = (calcState && calcState.defaultRates) ? calcState.defaultRates : DEFAULT_RATES;
-      const defaultInterior = { bath: 0, wallpaper: 0, paint: 0, electric: 0, kitchen: 0, entrance: 0, etc: 5000000 };
-      return {
-        id: uid('opt'),
-        name: '기준안 (90%)',
-        targetSale: 375000000,
-        bidPct: 90,
-        manualBid: null,
-        unpaidFee: 1000000,
-        evictionFee: 0,
-        interior: { ...defaultInterior, ...(overrides.interior || {}) },
-        acqTaxRate: rates.acqTaxRate,
-        financeRate: rates.financeRate,
-        brokerageRate: rates.brokerageRate,
-        loanRate: rates.loanRate,
-        capGainsTaxRate: rates.capGainsTaxRate,
-        isFinal: false,
-        showInterior: false,
-        showRates: false,
-        ...overrides,
-        interior: { ...defaultInterior, ...(overrides.interior || {}) }
-      };
-    }
-
-    function normalizeCalcOption(o, fallbackSale = 300000000) {
-      const base = makeOption();
-      const mergedInterior = { ...base.interior, ...(o?.interior || {}) };
-      INTERIOR_KEYS.forEach(k => {
-        mergedInterior[k.key] = Math.max(0, Number(mergedInterior[k.key]) || 0);
-      });
-      return {
-        ...base,
-        ...o,
-        id: o?.id || uid('opt'),
-        name: o?.name || '옵션',
-        targetSale: Number(o?.targetSale) > 0 ? Number(o.targetSale) : fallbackSale,
-        bidPct: Number.isFinite(Number(o?.bidPct)) ? Number(o.bidPct) : 90,
-        manualBid: (o?.manualBid !== null && o?.manualBid !== undefined && o?.manualBid !== '') ? Number(o.manualBid) : null,
-        unpaidFee: Math.max(0, Number(o?.unpaidFee) || 0),
-        evictionFee: Math.max(0, Number(o?.evictionFee) || 0),
-        interior: mergedInterior,
-        acqTaxRate: Number.isFinite(Number(o?.acqTaxRate)) ? Number(o.acqTaxRate) : DEFAULT_RATES.acqTaxRate,
-        financeRate: Number.isFinite(Number(o?.financeRate)) ? Number(o.financeRate) : DEFAULT_RATES.financeRate,
-        brokerageRate: Number.isFinite(Number(o?.brokerageRate)) ? Number(o.brokerageRate) : DEFAULT_RATES.brokerageRate,
-        loanRate: Number.isFinite(Number(o?.loanRate)) ? Number(o.loanRate) : DEFAULT_RATES.loanRate,
-        capGainsTaxRate: Number.isFinite(Number(o?.capGainsTaxRate)) ? Number(o.capGainsTaxRate) : DEFAULT_RATES.capGainsTaxRate,
-        isFinal: Boolean(o?.isFinal),
-        showInterior: Boolean(o?.showInterior),
-        showRates: Boolean(o?.showRates)
-      };
-    }
-
-    function createInitialCalcState() {
-      const tabId = uid('tab');
-      return {
-        schemaVersion: SCHEMA_VERSION,
-        defaultRates: { ...DEFAULT_RATES },
-        activeTabId: tabId,
-        tabs: [
-          {
-            id: tabId,
-            name: '테스트-0821',
-            groups: [
-              {
-                id: uid('grp'),
-                caseNo: '2026타경52',
-                address: '대전 중구 용두동 39 미르마을아파트 104동 12층',
-                memo: '거래량 보통, 급매 기준 시세 확인 완료',
-                targetSale: 375000000,
-                options: [
-                  makeOption({ name: '보수적 (87%)', targetSale: 375000000, bidPct: 87 }),
-                  makeOption({ name: '기준안 (90%)', targetSale: 375000000, bidPct: 90, isFinal: true }),
-                  makeOption({
-                    name: '올수리 매도 (+1,500만)',
-                    targetSale: 390000000,
-                    bidPct: 89,
-                    interior: { bath: 4000000, wallpaper: 3000000, paint: 1000000, electric: 1000000, kitchen: 4000000, entrance: 1000000, etc: 1000000 }
-                  })
-                ]
-              },
-              {
-                id: uid('grp'),
-                caseNo: '2026타경600283',
-                address: '대전 유성구 계산동 749 학하리슈빌학의뜰아파트 105동',
-                memo: '인근 신축 대비 가격 메리트 있음',
-                targetSale: 385000000,
-                options: [
-                  makeOption({ name: '보수적 (88%)', targetSale: 385000000, bidPct: 88 }),
-                  makeOption({ name: '기준안 (90%)', targetSale: 385000000, bidPct: 90 })
-                ]
-              }
-            ]
-          }
-        ]
-      };
-    }
-
-    function migrateCalcState(raw) {
-      if (!raw || typeof raw !== 'object' || !Array.isArray(raw.tabs) || raw.tabs.length === 0) {
-        return createInitialCalcState();
-      }
-      const tabs = raw.tabs.map(t => {
-        let groups = [];
-        if (Array.isArray(t?.groups)) {
-          groups = t.groups.map(g => {
-            const fallbackSale = Number(g?.targetSale) > 0 ? Number(g.targetSale) : 300000000;
-            const opts = Array.isArray(g?.options) && g.options.length > 0
-              ? g.options.map(o => normalizeCalcOption(o, fallbackSale))
-              : [normalizeCalcOption({}, fallbackSale)];
-            return {
-              ...g,
-              id: g?.id || uid('grp'),
-              caseNo: g?.caseNo || '사건번호 미입력',
-              address: g?.address ?? '',
-              memo: g?.memo ?? '',
-              targetSale: fallbackSale,
-              options: opts
-            };
-          });
-        } else if (Array.isArray(t?.items)) {
-          // 구버전 단일 items 배열 구조 자동 그룹핑 마이그레이션
-          const byCase = new Map();
-          t.items.forEach(item => {
-            const key = item?.caseNo || item?.id || '사건번호 미입력';
-            const sale = Number(item?.targetSale) > 0 ? Number(item.targetSale) : 300000000;
-            if (!byCase.has(key)) {
-              byCase.set(key, {
-                id: uid('grp'),
-                caseNo: key,
-                address: item?.address || '',
-                memo: item?.memo || '',
-                targetSale: sale,
-                options: []
-              });
-            }
-            byCase.get(key).options.push(normalizeCalcOption({
-              ...item,
-              name: item?.name || `옵션 ${byCase.get(key).options.length + 1}`,
-              targetSale: sale
-            }, sale));
-          });
-          groups = Array.from(byCase.values());
-        }
-        return {
-          ...t,
-          id: t?.id || uid('tab'),
-          name: t?.name || '기본 탭',
-          groups
-        };
-      });
-
-      const validTabIds = new Set(tabs.map(t => t.id));
-      return {
-        ...raw,
-        schemaVersion: SCHEMA_VERSION,
-        defaultRates: { ...DEFAULT_RATES, ...(raw.defaultRates || {}) },
-        activeTabId: validTabIds.has(raw.activeTabId) ? raw.activeTabId : tabs[0].id,
-        tabs
-      };
-    }
-
-    function loadCalcData() {
-      try {
-        const raw = localStorage.getItem(CALC_STORAGE_KEY);
-        if (raw) return migrateCalcState(JSON.parse(raw));
-      } catch (e) { console.error(e); }
-      return createInitialCalcState();
-    }
-
-    calcState = loadCalcData();
-
-    function saveCalcData(skipAutoSync = false) {
-      calcState.schemaVersion = SCHEMA_VERSION;
-      localStorage.setItem(CALC_STORAGE_KEY, JSON.stringify(calcState));
-      if (!skipAutoSync) triggerAutoPushIfEnabled();
-    }
-
-    function getActiveCalcTab() {
-      return calcState.tabs.find(t => t.id === calcState.activeTabId) || calcState.tabs[0];
-    }
-
-    function computeOption(g, o) {
-      const targetSale = Number(o.targetSale) > 0 ? Number(o.targetSale) : (Number(g.targetSale) || 0);
-      const bidPrice = (o.manualBid !== null && o.manualBid !== undefined && o.manualBid !== '')
-        ? Number(o.manualBid)
-        : Math.round((targetSale * (Number(o.bidPct) || 0)) / 100);
-      const bidToSalePct = targetSale > 0 ? (bidPrice / targetSale) * 100 : 0;
-
-      const interiorTotal = INTERIOR_KEYS.reduce((sum, k) => sum + (Number(o.interior?.[k.key]) || 0), 0);
-      const acqTax = Math.round(bidPrice * ((Number(o.acqTaxRate) || 0) / 100));
-      const financeCost = Math.round(bidPrice * ((Number(o.financeRate) || 0) / 100));
-      const brokerage = Math.round(targetSale * ((Number(o.brokerageRate) || 0) / 100));
-      const unpaidFee = Number(o.unpaidFee) || 0;
-      const evictionFee = Number(o.evictionFee) || 0;
-
-      const totalExpense = acqTax + unpaidFee + evictionFee + interiorTotal + financeCost + brokerage;
-      const profitBeforeTax = targetSale - bidPrice - totalExpense;
-      const capGainsTax = profitBeforeTax > 0 ? Math.round(profitBeforeTax * ((Number(o.capGainsTaxRate) || 0) / 100)) : 0;
-      const netProfit = profitBeforeTax - capGainsTax;
-
-      const loanAmount = Math.round(bidPrice * ((Number(o.loanRate) || 0) / 100));
-      const equityGap = Math.max(0, bidPrice - loanAmount);
-      const totalCashNeeded = equityGap + totalExpense;
-      const roi = totalCashNeeded > 0 ? (netProfit / totalCashNeeded) * 100 : 0;
-
-      return {
-        targetSale,
-        bidPrice,
-        bidToSalePct,
-        interiorTotal,
-        acqTax,
-        financeCost,
-        brokerage,
-        totalExpense,
-        profitBeforeTax,
-        capGainsTax,
-        netProfit,
-        loanAmount,
-        equityGap,
-        totalCashNeeded,
-        roi
-      };
-    }
-
-    function renderCalc(animateCards = false) {
-      const tab = getActiveCalcTab();
-      if (!tab) return;
-
-      // 1. 탭 바 렌더링
-      const tabsBar = document.getElementById('calcTabsBar');
-      tabsBar.innerHTML = calcState.tabs.map(t => {
-        const active = t.id === tab.id;
-        return `
-          <button onclick="selectCalcTab('${t.id}')"
-            class="px-4 py-2 rounded-2xl text-xs font-extrabold whitespace-nowrap border transition ${active
-              ? 'bg-[#111827] text-white dark:bg-white dark:text-gray-900 border-transparent shadow-md'
-              : 'bg-white/80 dark:bg-white/5 text-gray-600 dark:text-gray-300 border-gray-200/80 dark:border-white/10 hover:bg-white dark:hover:bg-white/10'}">
-            ${escapeHTML(t.name)} <span class="opacity-65 ml-1">(${t.groups.length})</span>
-          </button>`;
-      }).join('');
-
-      // 2. KPI 요약 바
-      const allGroups = tab.groups || [];
-      let finalCount = 0;
-      let bestProfit = -Infinity;
-      let bestRoi = -Infinity;
-      let totalOptionCount = 0;
-
-      allGroups.forEach(g => {
-        g.options.forEach(o => {
-          totalOptionCount++;
-          if (o.isFinal) finalCount++;
-          const c = computeOption(g, o);
-          if (c.netProfit > bestProfit) bestProfit = c.netProfit;
-          if (c.roi > bestRoi) bestRoi = c.roi;
-        });
-      });
-
-      document.getElementById('calcKpiBar').innerHTML = `
-        <div class="glass-panel spotlight-card rounded-3xl p-4 sm:p-5">
-          <div class="text-xs font-bold text-gray-500 dark:text-gray-400">검토 물건 / 옵션</div>
-          <div class="text-2xl sm:text-3xl font-black mt-1 tabular-nums">${allGroups.length}<span class="text-sm font-bold text-gray-400 ml-1">건</span> <span class="text-sm font-extrabold text-[#3182f6]">(${totalOptionCount}안)</span></div>
-        </div>
-        <div class="glass-panel spotlight-card rounded-3xl p-4 sm:p-5">
-          <div class="text-xs font-bold text-amber-600 dark:text-amber-400">최종 입찰가 확정</div>
-          <div class="text-2xl sm:text-3xl font-black mt-1 tabular-nums text-amber-600 dark:text-amber-400">${finalCount}<span class="text-sm font-bold text-gray-400 ml-1">/ ${allGroups.length}건</span></div>
-        </div>
-        <div class="glass-panel spotlight-card rounded-3xl p-4 sm:p-5">
-          <div class="text-xs font-bold text-emerald-600 dark:text-emerald-400">최고 세후 순수익</div>
-          <div class="text-2xl sm:text-3xl font-black mt-1 tabular-nums text-emerald-600 dark:text-emerald-400">${bestProfit === -Infinity ? '-' : formatMan(bestProfit)}</div>
-        </div>
-        <div class="glass-panel spotlight-card rounded-3xl p-4 sm:p-5">
-          <div class="text-xs font-bold text-[#3182f6] dark:text-blue-400">최고 수익률 (ROI)</div>
-          <div class="text-2xl sm:text-3xl font-black mt-1 tabular-nums text-[#3182f6] dark:text-blue-400">${bestRoi === -Infinity ? '-' : bestRoi.toFixed(1) + '%'}</div>
-        </div>
-      `;
-
-      // 3. 필터 버튼 & 뷰 모드 스타일 갱신
-      const onlyFinalBtn = document.getElementById('onlyFinalBtn');
-      onlyFinalBtn.className = onlyFinal
-        ? 'px-4 py-2.5 rounded-2xl text-xs font-extrabold border border-amber-400 bg-amber-50 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400 flex items-center gap-1.5 shadow-sm'
-        : 'px-4 py-2.5 rounded-2xl text-xs font-extrabold border border-gray-200 dark:border-white/10 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-white/10 flex items-center gap-1.5';
-
-      const cardsBtn = document.getElementById('calcViewCardsBtn');
-      const tableBtn = document.getElementById('calcViewTableBtn');
-      const activeViewCls = 'px-3.5 py-2 rounded-xl text-xs font-extrabold bg-white dark:bg-[#1e2430] text-gray-900 dark:text-white shadow-sm flex items-center gap-1.5';
-      const idleViewCls = 'px-3.5 py-2 rounded-xl text-xs font-extrabold text-gray-500 dark:text-gray-400 flex items-center gap-1.5';
-      cardsBtn.className = calcViewMode === 'cards' ? activeViewCls : idleViewCls;
-      tableBtn.className = calcViewMode === 'table' ? activeViewCls : idleViewCls;
-
-      // 4. 사건번호 빠른 필터 칩
-      const chipsWrap = document.getElementById('caseFilterChips');
-      chipsWrap.innerHTML = [
-        `<button onclick="setCaseFilter('ALL')" class="px-3.5 py-1.5 rounded-full text-xs font-extrabold whitespace-nowrap transition ${selectedCaseFilter === 'ALL' ? 'bg-[#3182f6] text-white shadow-sm' : 'bg-gray-100 dark:bg-white/10 text-gray-600 dark:text-gray-300'}">전체 사건 (${allGroups.length})</button>`,
-        ...allGroups.map(g => {
-          const hasFinal = g.options.some(o => o.isFinal);
-          const isAct = selectedCaseFilter === g.id;
-          return `
-            <button onclick="setCaseFilter('${g.id}')"
-              class="px-3.5 py-1.5 rounded-full text-xs font-extrabold whitespace-nowrap transition flex items-center gap-1 ${isAct
-                ? 'bg-[#111827] text-white dark:bg-white dark:text-gray-900 shadow-sm'
-                : 'bg-gray-100 dark:bg-white/10 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-white/15'}">
-              ${hasFinal ? '<span class="text-amber-500">★</span>' : ''}
-              <span>${escapeHTML(g.caseNo || '미지정')}</span>
-            </button>`;
-        })
-      ].join('');
-
-      // 5. 검색 및 필터 적용
-      const q = (document.getElementById('calcSearchInput')?.value || '').trim().toLowerCase();
-      const filteredGroups = allGroups.filter(g => {
-        if (selectedCaseFilter !== 'ALL' && g.id !== selectedCaseFilter) return false;
-        if (onlyFinal && !g.options.some(o => o.isFinal)) return false;
-        if (q) {
-          const hay = `${g.caseNo} ${g.address} ${g.memo} ${g.options.map(o => o.name).join(' ')}`.toLowerCase();
-          if (!hay.includes(q)) return false;
-        }
-        return true;
-      });
-
-      const container = document.getElementById('calcGroupsContainer');
-      const emptyEl = document.getElementById('calcEmptyState');
-
-      if (filteredGroups.length === 0) {
-        container.innerHTML = '';
-        emptyEl.classList.remove('hidden');
-        refreshIcons();
-        return;
-      }
-
-      emptyEl.classList.add('hidden');
-      container.innerHTML = filteredGroups.map(g => {
-        const displayOpts = onlyFinal ? g.options.filter(o => o.isFinal) : g.options;
-        const finalOpt = g.options.find(o => o.isFinal);
-        const finalCalc = finalOpt ? computeOption(g, finalOpt) : null;
-
-        return `
-          <section class="glass-panel rounded-[32px] p-5 sm:p-6 space-y-5">
-            <!-- 사건번호 헤더 -->
-            <div class="flex flex-wrap items-start justify-between gap-4 pb-4 border-b border-gray-200/70 dark:border-white/10">
-              <div class="flex-1 min-w-[240px] space-y-2">
-                <div class="flex flex-wrap items-center gap-2.5">
-                  <input type="text" value="${escapeHTML(g.caseNo)}" onchange="updateGroupField('${g.id}','caseNo',this.value)"
-                    placeholder="사건번호 (예: 2026타경52)"
-                    class="text-lg sm:text-xl font-black text-[#3182f6] dark:text-blue-400 bg-transparent border-b-2 border-transparent hover:border-blue-300 focus:border-[#3182f6] focus:outline-none w-48 sm:w-56" />
-                  ${finalCalc ? `
-                    <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-100/90 dark:bg-amber-950/60 border border-amber-300/80 dark:border-amber-700/60 text-amber-700 dark:text-amber-300 text-xs font-extrabold tabular-nums">
-                      <span>★ 최종 확정: ${formatNumber(finalCalc.bidPrice)}원</span>
-                      <span class="opacity-75">(순수익 ${formatMan(finalCalc.netProfit)} · ROI ${finalCalc.roi.toFixed(1)}%)</span>
-                    </span>` : ''}
-                </div>
-                <input type="text" value="${escapeHTML(g.address)}" onchange="updateGroupField('${g.id}','address',this.value)"
-                  placeholder="물건 주소 / 단지명 입력..."
-                  class="w-full text-sm font-bold text-gray-800 dark:text-gray-200 bg-transparent focus:outline-none" />
-                <input type="text" value="${escapeHTML(g.memo)}" onchange="updateGroupField('${g.id}','memo',this.value)"
-                  placeholder="임장 메모, 매물 분위기, 특이사항..."
-                  class="w-full text-xs font-medium text-gray-500 dark:text-gray-400 bg-transparent focus:outline-none" />
-              </div>
-
-              <div class="flex items-center gap-2 shrink-0 flex-wrap">
-                <button onclick="sendGroupToLog('${g.id}')" class="btn-shine px-3.5 py-2 rounded-2xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-extrabold flex items-center gap-1.5 shadow-md shadow-emerald-500/20">
-                  <i data-lucide="send" class="w-3.5 h-3.5"></i>
-                  <span>일지로 보내기</span>
-                </button>
-                <button onclick="addOptionToGroup('${g.id}')" class="px-3.5 py-2 rounded-2xl bg-blue-50 hover:bg-blue-100 dark:bg-blue-950/60 text-[#3182f6] dark:text-blue-400 text-xs font-extrabold flex items-center gap-1.5">
-                  <i data-lucide="plus" class="w-3.5 h-3.5"></i>
-                  <span>입찰가 옵션 추가</span>
-                </button>
-                <button onclick="deleteCaseGroup('${g.id}')" title="사건 삭제" class="p-2 rounded-2xl text-gray-400 hover:bg-red-50 dark:hover:bg-red-950/40 hover:text-red-500">
-                  <i data-lucide="trash-2" class="w-4 h-4"></i>
-                </button>
-              </div>
-            </div>
-
-            <!-- 옵션 목록 (카드 뷰 / 비교표 뷰) -->
-            ${calcViewMode === 'cards'
-              ? `<div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-5">${displayOpts.map((o, idx) => renderOptionCardHTML(g, o, idx, animateCards)).join('')}</div>`
-              : renderOptionTableHTML(g, displayOpts)}
-          </section>`;
-      }).join('');
-
-      refreshIcons();
-    }
-
-    function renderOptionCardHTML(g, o, idx, animateCards) {
-      const c = computeOption(g, o);
-      const isPos = c.netProfit >= 0;
-      const animClass = animateCards ? 'animate-card' : '';
-      const delayStyle = animateCards ? `style="animation-delay:${Math.min(idx * 55, 220)}ms"` : '';
-      const finalCls = o.isFinal ? 'final-card bg-gradient-to-b from-amber-50/75 to-white dark:from-amber-950/25 dark:to-[#161a22]' : 'bg-white/85 dark:bg-[#1a1f29]/85 border-gray-200/80 dark:border-white/10';
-
-      return `
-        <article data-opt-id="${o.id}" ${delayStyle} class="${animClass} spotlight-card rounded-3xl p-5 border-2 ${finalCls} flex flex-col justify-between gap-4">
-          <!-- 상단: 옵션명 + 최종 확정 + 복제/삭제 -->
-          <div class="flex items-center justify-between gap-2">
-            <input type="text" value="${escapeHTML(o.name)}" onchange="updateOptionField('${g.id}','${o.id}','name',this.value)"
-              class="font-extrabold text-base text-gray-900 dark:text-white bg-transparent border-b border-transparent hover:border-gray-300 focus:border-[#3182f6] focus:outline-none min-w-0 flex-1" />
-            <div class="flex items-center gap-1 shrink-0">
-              <button onclick="toggleFinalOption('${g.id}','${o.id}', event)"
-                class="px-3 py-1.5 rounded-xl text-xs font-extrabold flex items-center gap-1 ${o.isFinal
-                  ? 'bg-amber-500 text-white shadow-md shadow-amber-500/30'
-                  : 'bg-gray-100 dark:bg-white/10 text-gray-600 dark:text-gray-300 hover:bg-amber-50 hover:text-amber-600'}">
-                <i data-lucide="star" class="w-3.5 h-3.5 ${o.isFinal ? 'fill-white' : ''}"></i>
-                <span>${o.isFinal ? '확정됨' : '최종 확정'}</span>
-              </button>
-              <button onclick="duplicateOption('${g.id}','${o.id}')" title="옵션 복제" class="p-1.5 rounded-xl text-gray-400 hover:bg-gray-100 dark:hover:bg-white/10 hover:text-[#3182f6]">
-                <i data-lucide="copy" class="w-4 h-4"></i>
-              </button>
-              <button onclick="deleteOption('${g.id}','${o.id}')" title="옵션 삭제" class="p-1.5 rounded-xl text-gray-400 hover:bg-red-50 dark:hover:bg-red-950/40 hover:text-red-500">
-                <i data-lucide="x" class="w-4 h-4"></i>
-              </button>
-            </div>
-          </div>
-
-          <!-- 핵심 KPI 하이라이트 박스 -->
-          <div class="grid grid-cols-2 gap-2.5">
-            <div class="rounded-2xl p-3.5 ${isPos ? 'bg-emerald-50/80 dark:bg-emerald-950/35 border border-emerald-200/70 dark:border-emerald-800/40' : 'bg-red-50/80 dark:bg-red-950/35 border border-red-200/70 dark:border-red-800/40'}">
-              <div class="text-[11px] font-bold ${isPos ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'}">세후 순수익</div>
-              <div data-field="netProfit" class="text-lg font-black tabular-nums mt-0.5 ${isPos ? 'text-emerald-700 dark:text-emerald-300' : 'text-red-700 dark:text-red-300'}">${formatNumber(c.netProfit)}원</div>
-            </div>
-            <div class="rounded-2xl p-3.5 bg-blue-50/80 dark:bg-blue-950/35 border border-blue-200/70 dark:border-blue-800/40">
-              <div class="text-[11px] font-bold text-blue-600 dark:text-blue-400">수익률 (ROI)</div>
-              <div data-field="roi" class="text-lg font-black tabular-nums mt-0.5 text-blue-700 dark:text-blue-300">${c.roi.toFixed(1)}%</div>
-            </div>
-          </div>
-
-          <!-- 개별 적정매도가 & 입찰가 + 슬라이더 -->
-          <div class="space-y-3 bg-gray-50/90 dark:bg-white/5 rounded-2xl p-3.5 border border-gray-200/60 dark:border-white/10">
-            <div class="flex items-center justify-between gap-2">
-              <label class="text-xs font-extrabold text-gray-500 dark:text-gray-400 whitespace-nowrap">적정매도가</label>
-              <div class="relative w-40">
-                <input type="text" inputmode="numeric" value="${formatNumber(c.targetSale)}"
-                  onchange="updateOptionNumber('${g.id}','${o.id}','targetSale',this.value)"
-                  class="w-full text-right pr-6 pl-3 py-1.5 rounded-xl bg-white dark:bg-[#11151e] border border-gray-200 dark:border-white/10 text-sm font-extrabold tabular-nums focus:outline-none focus:ring-2 focus:ring-[#3182f6]" />
-                <span class="absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] font-bold text-gray-400">원</span>
-              </div>
-            </div>
-
-            <div class="flex items-center justify-between gap-2">
-              <label class="text-xs font-extrabold text-amber-600 dark:text-amber-400 whitespace-nowrap">입찰가 (<span data-field="bidPctLabel">${c.bidToSalePct.toFixed(1)}%</span>)</label>
-              <div class="relative w-40">
-                <input type="text" inputmode="numeric" data-field="bidPriceInput" value="${formatNumber(c.bidPrice)}"
-                  onchange="updateManualBid('${g.id}','${o.id}',this.value)"
-                  class="w-full text-right pr-6 pl-3 py-1.5 rounded-xl bg-amber-50/90 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700/60 text-sm font-black text-amber-900 dark:text-amber-200 tabular-nums focus:outline-none focus:ring-2 focus:ring-amber-500" />
-                <span class="absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] font-bold text-amber-500">원</span>
-              </div>
-            </div>
-
-            <input type="range" min="60" max="105" step="0.5" value="${Math.min(105, Math.max(60, c.bidToSalePct)).toFixed(1)}"
-              oninput="handleBidSliderLive('${g.id}','${o.id}',this.value)"
-              onchange="commitBidSlider('${g.id}','${o.id}',this.value)"
-              class="bid-slider no-press w-full ${o.isFinal ? 'final-slider' : ''}" />
-          </div>
-
-          <!-- 주요 경비 입력 (미납관리비 / 명도비) -->
-          <div class="grid grid-cols-2 gap-2.5 text-xs">
-            <div class="bg-gray-50/80 dark:bg-white/5 rounded-2xl p-2.5 border border-gray-200/50 dark:border-white/5">
-              <div class="text-[11px] font-bold text-gray-400 mb-1">미납관리비</div>
-              <input type="text" inputmode="numeric" value="${formatNumber(o.unpaidFee)}"
-                onchange="updateOptionNumber('${g.id}','${o.id}','unpaidFee',this.value)"
-                class="w-full text-right bg-transparent font-extrabold tabular-nums text-gray-900 dark:text-white focus:outline-none" />
-            </div>
-            <div class="bg-gray-50/80 dark:bg-white/5 rounded-2xl p-2.5 border border-gray-200/50 dark:border-white/5">
-              <div class="text-[11px] font-bold text-gray-400 mb-1">명도비</div>
-              <input type="text" inputmode="numeric" value="${formatNumber(o.evictionFee)}"
-                onchange="updateOptionNumber('${g.id}','${o.id}','evictionFee',this.value)"
-                class="w-full text-right bg-transparent font-extrabold tabular-nums text-gray-900 dark:text-white focus:outline-none" />
-            </div>
-          </div>
-
-          <!-- 인테리어 세부 항목 아코디언 -->
-          <div class="rounded-2xl border border-gray-200/70 dark:border-white/10 overflow-hidden">
-            <button type="button" onclick="toggleOptionAccordion('${g.id}','${o.id}','showInterior')"
-              class="w-full px-3.5 py-2.5 flex items-center justify-between text-xs font-extrabold bg-gray-50/70 dark:bg-white/5 hover:bg-gray-100/80 dark:hover:bg-white/10">
-              <span>인테리어 비용</span>
-              <span class="flex items-center gap-1.5 tabular-nums text-[#3182f6] dark:text-blue-400">
-                ${formatNumber(c.interiorTotal)}원
-                <i data-lucide="${o.showInterior ? 'chevron-up' : 'chevron-down'}" class="w-3.5 h-3.5"></i>
-              </span>
-            </button>
-            ${o.showInterior ? `
-              <div class="p-3 grid grid-cols-2 gap-2 bg-white/60 dark:bg-black/20">
-                ${INTERIOR_KEYS.map(k => `
-                  <div class="flex items-center justify-between gap-1 bg-gray-50 dark:bg-white/5 px-2.5 py-1.5 rounded-xl">
-                    <span class="text-[11px] font-bold text-gray-500 dark:text-gray-400">${k.label}</span>
-                    <input type="text" inputmode="numeric" value="${formatNumber(o.interior?.[k.key] || 0)}"
-                      onchange="updateInteriorField('${g.id}','${o.id}','${k.key}',this.value)"
-                      class="w-20 text-right bg-transparent text-xs font-extrabold tabular-nums focus:outline-none" />
-                  </div>`).join('')}
-              </div>` : ''}
-          </div>
-
-          <!-- 개별 요율 설정 아코디언 (취득세, 금융비용, 중개수수료, 대출비율, 양도세율) -->
-          <div class="rounded-2xl border border-gray-200/70 dark:border-white/10 overflow-hidden">
-            <button type="button" onclick="toggleOptionAccordion('${g.id}','${o.id}','showRates')"
-              class="w-full px-3.5 py-2.5 flex items-center justify-between text-xs font-extrabold bg-gray-50/70 dark:bg-white/5 hover:bg-gray-100/80 dark:hover:bg-white/10">
-              <span>요율 설정 (취득 ${o.acqTaxRate}% · 금융 ${o.financeRate}% · 양도 ${o.capGainsTaxRate}%)</span>
-              <i data-lucide="${o.showRates ? 'chevron-up' : 'chevron-down'}" class="w-3.5 h-3.5 text-gray-400"></i>
-            </button>
-            ${o.showRates ? `
-              <div class="p-3.5 space-y-3 bg-white/60 dark:bg-black/20 text-xs">
-                <div class="grid grid-cols-2 gap-2.5">
-                  <label class="flex items-center justify-between bg-gray-50 dark:bg-white/5 px-2.5 py-1.5 rounded-xl">
-                    <span class="text-[11px] font-bold text-gray-500">취득세(%)</span>
-                    <input type="number" step="0.1" value="${o.acqTaxRate}" onchange="updateOptionRate('${g.id}','${o.id}','acqTaxRate',this.value)" class="w-14 text-right bg-transparent font-extrabold tabular-nums focus:outline-none" />
-                  </label>
-                  <label class="flex items-center justify-between bg-gray-50 dark:bg-white/5 px-2.5 py-1.5 rounded-xl">
-                    <span class="text-[11px] font-bold text-gray-500">금융비용(%)</span>
-                    <input type="number" step="0.1" value="${o.financeRate}" onchange="updateOptionRate('${g.id}','${o.id}','financeRate',this.value)" class="w-14 text-right bg-transparent font-extrabold tabular-nums focus:outline-none" />
-                  </label>
-                  <label class="flex items-center justify-between bg-gray-50 dark:bg-white/5 px-2.5 py-1.5 rounded-xl">
-                    <span class="text-[11px] font-bold text-gray-500">중개수수료(%)</span>
-                    <input type="number" step="0.1" value="${o.brokerageRate}" onchange="updateOptionRate('${g.id}','${o.id}','brokerageRate',this.value)" class="w-14 text-right bg-transparent font-extrabold tabular-nums focus:outline-none" />
-                  </label>
-                  <label class="flex items-center justify-between bg-gray-50 dark:bg-white/5 px-2.5 py-1.5 rounded-xl">
-                    <span class="text-[11px] font-bold text-gray-500">대출비율(%)</span>
-                    <input type="number" step="1" value="${o.loanRate}" onchange="updateOptionRate('${g.id}','${o.id}','loanRate',this.value)" class="w-14 text-right bg-transparent font-extrabold tabular-nums focus:outline-none" />
-                  </label>
-                </div>
-                <div>
-                  <div class="flex items-center justify-between mb-1.5">
-                    <span class="text-[11px] font-bold text-gray-500">양도세율 (%)</span>
-                    <input type="number" step="1" value="${o.capGainsTaxRate}" onchange="updateOptionRate('${g.id}','${o.id}','capGainsTaxRate',this.value)" class="w-16 text-right bg-gray-50 dark:bg-white/5 px-2 py-0.5 rounded-lg font-extrabold tabular-nums focus:outline-none" />
-                  </div>
-                  <div class="flex flex-wrap gap-1">
-                    ${CAP_GAINS_PRESETS.map(p => `
-                      <button type="button" onclick="updateOptionRate('${g.id}','${o.id}','capGainsTaxRate',${p})"
-                        class="px-2 py-1 rounded-lg text-[10px] font-extrabold ${Number(o.capGainsTaxRate) === p ? 'bg-[#3182f6] text-white' : 'bg-gray-100 dark:bg-white/10 text-gray-600 dark:text-gray-300'}">${p}%</button>`).join('')}
-                  </div>
-                </div>
-              </div>` : ''}
-          </div>
-
-          <!-- 하단 비용 및 실투자금 요약 -->
-          <div class="pt-3 border-t border-gray-200/70 dark:border-white/10 space-y-1.5 text-xs">
-            <div class="flex items-center justify-between text-gray-500 dark:text-gray-400">
-              <span>취득 · 금융 · 중개</span>
-              <span data-field="autoCosts" class="font-bold tabular-nums text-gray-700 dark:text-gray-300">${formatMan(c.acqTax)} · ${formatMan(c.financeCost)} · ${formatMan(c.brokerage)}</span>
-            </div>
-            <div class="flex items-center justify-between text-gray-500 dark:text-gray-400">
-              <span>총 경비 / 양도세</span>
-              <span data-field="expAndTax" class="font-bold tabular-nums text-gray-700 dark:text-gray-300">${formatNumber(c.totalExpense)} / ${formatNumber(c.capGainsTax)}</span>
-            </div>
-            <div class="flex items-center justify-between text-gray-500 dark:text-gray-400">
-              <span>대출(${o.loanRate}%) / 차액</span>
-              <span data-field="loanAndGap" class="font-bold tabular-nums text-gray-700 dark:text-gray-300">${formatMan(c.loanAmount)} / ${formatMan(c.equityGap)}</span>
-            </div>
-            <div class="flex items-center justify-between pt-2 mt-1 border-t border-dashed border-gray-200 dark:border-white/10">
-              <span class="font-extrabold text-gray-700 dark:text-gray-200">총 필요 실투자금</span>
-              <span data-field="totalCashNeeded" class="text-sm font-black tabular-nums text-[#3182f6] dark:text-blue-400">${formatNumber(c.totalCashNeeded)}원</span>
-            </div>
-          </div>
-        </article>`;
-    }
-
-    function renderOptionTableHTML(g, opts) {
-      return `
-        <div class="overflow-x-auto rounded-2xl border border-gray-200/70 dark:border-white/10">
-          <table class="w-full text-left border-collapse text-xs">
-            <thead>
-              <tr class="bg-gray-50/90 dark:bg-white/5 border-b border-gray-200/70 dark:border-white/10 text-gray-500 dark:text-gray-400 font-extrabold">
-                <th class="py-3 px-3.5">옵션</th>
-                <th class="py-3 px-3.5 text-right">적정매도가</th>
-                <th class="py-3 px-3.5 text-right">입찰가 (매도대비)</th>
-                <th class="py-3 px-3.5 text-right">인테리어</th>
-                <th class="py-3 px-3.5 text-right">총 경비</th>
-                <th class="py-3 px-3.5 text-right">양도세</th>
-                <th class="py-3 px-3.5 text-right">세후 순수익</th>
-                <th class="py-3 px-3.5 text-right">실투자금</th>
-                <th class="py-3 px-3.5 text-right">ROI</th>
-                <th class="py-3 px-3.5 text-center">확정</th>
-              </tr>
-            </thead>
-            <tbody class="divide-y divide-gray-100 dark:divide-white/5 tabular-nums">
-              ${opts.map(o => {
-                const c = computeOption(g, o);
-                return `
-                  <tr class="${o.isFinal ? 'bg-amber-50/70 dark:bg-amber-950/30 font-bold' : 'hover:bg-gray-50/70 dark:hover:bg-white/5'}">
-                    <td class="py-3 px-3.5 font-extrabold">${escapeHTML(o.name)}</td>
-                    <td class="py-3 px-3.5 text-right">${formatNumber(c.targetSale)}</td>
-                    <td class="py-3 px-3.5 text-right font-extrabold text-amber-600 dark:text-amber-400">${formatNumber(c.bidPrice)} <span class="text-[10px] opacity-75">(${c.bidToSalePct.toFixed(1)}%)</span></td>
-                    <td class="py-3 px-3.5 text-right">${formatNumber(c.interiorTotal)}</td>
-                    <td class="py-3 px-3.5 text-right">${formatNumber(c.totalExpense)}</td>
-                    <td class="py-3 px-3.5 text-right">${formatNumber(c.capGainsTax)}</td>
-                    <td class="py-3 px-3.5 text-right font-extrabold ${c.netProfit >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-500'}">${formatNumber(c.netProfit)}</td>
-                    <td class="py-3 px-3.5 text-right text-[#3182f6] dark:text-blue-400 font-bold">${formatNumber(c.totalCashNeeded)}</td>
-                    <td class="py-3 px-3.5 text-right font-extrabold">${c.roi.toFixed(1)}%</td>
-                    <td class="py-3 px-3.5 text-center">
-                      <button onclick="toggleFinalOption('${g.id}','${o.id}', event)" class="px-2.5 py-1 rounded-xl text-[11px] font-extrabold ${o.isFinal ? 'bg-amber-500 text-white' : 'bg-gray-100 dark:bg-white/10 text-gray-500'}">${o.isFinal ? '★ 확정' : '선택'}</button>
-                    </td>
-                  </tr>`;
-              }).join('')}
-            </tbody>
-          </table>
-        </div>`;
-    }
-
-    // 슬라이더 드래그 중 실시간 부분 업데이트 (전체 재렌더 및 중복 애니메이션 방지)
-    function handleBidSliderLive(groupId, optId, pctVal) {
-      const tab = getActiveCalcTab();
-      const g = tab?.groups.find(x => x.id === groupId);
-      const o = g?.options.find(x => x.id === optId);
-      if (!g || !o) return;
-      o.bidPct = Number(pctVal);
-      o.manualBid = null;
-      const c = computeOption(g, o);
-
-      const card = document.querySelector(`article[data-opt-id="${optId}"]`);
-      if (!card) return;
-      const setTxt = (sel, txt) => { const el = card.querySelector(sel); if (el) el.textContent = txt; };
-      setTxt('[data-field="bidPctLabel"]', `${c.bidToSalePct.toFixed(1)}%`);
-      const bidInput = card.querySelector('[data-field="bidPriceInput"]');
-      if (bidInput) bidInput.value = formatNumber(c.bidPrice);
-      setTxt('[data-field="netProfit"]', `${formatNumber(c.netProfit)}원`);
-      setTxt('[data-field="roi"]', `${c.roi.toFixed(1)}%`);
-      setTxt('[data-field="autoCosts"]', `${formatMan(c.acqTax)} · ${formatMan(c.financeCost)} · ${formatMan(c.brokerage)}`);
-      setTxt('[data-field="expAndTax"]', `${formatNumber(c.totalExpense)} / ${formatNumber(c.capGainsTax)}`);
-      setTxt('[data-field="loanAndGap"]', `${formatMan(c.loanAmount)} / ${formatMan(c.equityGap)}`);
-      setTxt('[data-field="totalCashNeeded"]', `${formatNumber(c.totalCashNeeded)}원`);
-    }
-
-    function commitBidSlider(groupId, optId, pctVal) {
-      handleBidSliderLive(groupId, optId, pctVal);
-      saveCalcData();
-      renderCalc(false);
-    }
-
-    function selectCalcTab(tabId) {
-      calcState.activeTabId = tabId;
-      selectedCaseFilter = 'ALL';
-      saveCalcData(true);
-      renderCalc(true);
-    }
-
-    async function addCalcTab() {
-      const name = await showCustomDialog({ title: '새 시트 탭 추가', message: '추가할 탭 이름을 입력하세요.', mode: 'prompt', placeholder: '예: 2026-09 입찰예정' });
-      if (!name || !name.trim()) return;
-      const newTab = { id: uid('tab'), name: name.trim(), groups: [] };
-      calcState.tabs.push(newTab);
-      calcState.activeTabId = newTab.id;
-      selectedCaseFilter = 'ALL';
-      saveCalcData();
-      renderCalc(true);
-      showToast(`'${newTab.name}' 탭이 생성되었습니다.`);
-    }
-
-    async function renameActiveCalcTab() {
-      const tab = getActiveCalcTab();
-      if (!tab) return;
-      const name = await showCustomDialog({ title: '탭 이름 변경', message: '새 탭 이름을 입력하세요.', mode: 'prompt', defaultValue: tab.name });
-      if (!name || !name.trim()) return;
-      tab.name = name.trim();
-      saveCalcData();
-      renderCalc(false);
-      showToast('탭 이름이 변경되었습니다.');
-    }
-
-    async function deleteActiveCalcTab() {
-      if (calcState.tabs.length <= 1) {
-        await showCustomDialog({ title: '삭제 불가', message: '최소 1개의 탭은 유지해야 합니다.', mode: 'alert' });
-        return;
-      }
-      const tab = getActiveCalcTab();
-      const ok = await showCustomDialog({ title: '탭 삭제', message: `'${tab.name}' 탭과 모든 물건을 삭제하시겠습니까?`, mode: 'confirm', confirmText: '삭제' });
-      if (!ok) return;
-      calcState.tabs = calcState.tabs.filter(t => t.id !== tab.id);
-      calcState.activeTabId = calcState.tabs[0].id;
-      selectedCaseFilter = 'ALL';
-      saveCalcData();
-      renderCalc(true);
-      showToast('탭이 삭제되었습니다.');
-    }
-
-    function setCaseFilter(caseId) {
-      selectedCaseFilter = caseId;
-      renderCalc(false);
-    }
-
-    function toggleOnlyFinal() {
-      onlyFinal = !onlyFinal;
-      renderCalc(false);
-    }
-
-    function setCalcViewMode(mode) {
-      calcViewMode = mode;
-      renderCalc(false);
-    }
-
-    async function addCaseGroup() {
-      const caseNo = await showCustomDialog({ title: '새 경매 물건 추가', message: '사건번호를 입력하세요.', mode: 'prompt', placeholder: '예: 2026타경1024' });
-      if (caseNo === null) return;
-      const tab = getActiveCalcTab();
-      const newGrp = {
-        id: uid('grp'),
-        caseNo: caseNo.trim() || '신규 사건',
-        address: '',
-        memo: '',
-        targetSale: 300000000,
-        options: [
-          makeOption({ name: '보수적 (87%)', targetSale: 300000000, bidPct: 87 }),
-          makeOption({ name: '기준안 (90%)', targetSale: 300000000, bidPct: 90 })
-        ]
-      };
-      tab.groups.unshift(newGrp);
-      selectedCaseFilter = 'ALL';
-      saveCalcData();
-      renderCalc(true);
-      showToast('새 물건이 추가되었습니다.');
-    }
-
-    async function deleteCaseGroup(groupId) {
-      const ok = await showCustomDialog({ title: '물건 삭제', message: '이 사건번호와 모든 입찰가 옵션을 삭제하시겠습니까?', mode: 'confirm', confirmText: '삭제' });
-      if (!ok) return;
-      const tab = getActiveCalcTab();
-      tab.groups = tab.groups.filter(g => g.id !== groupId);
-      if (selectedCaseFilter === groupId) selectedCaseFilter = 'ALL';
-      saveCalcData();
-      renderCalc(false);
-      showToast('물건이 삭제되었습니다.');
-    }
-
-    function updateGroupField(groupId, field, value) {
-      const g = getActiveCalcTab()?.groups.find(x => x.id === groupId);
-      if (!g) return;
-      g[field] = value;
-      saveCalcData();
-      if (field === 'caseNo') renderCalc(false);
-    }
-
-    function addOptionToGroup(groupId) {
-      const g = getActiveCalcTab()?.groups.find(x => x.id === groupId);
-      if (!g) return;
-      const last = g.options[g.options.length - 1];
-      const baseSale = last ? last.targetSale : g.targetSale;
-      g.options.push(makeOption({ name: `옵션 ${g.options.length + 1}`, targetSale: baseSale || 300000000, bidPct: 90 }));
-      saveCalcData();
-      renderCalc(false);
-      showToast('새 입찰가 옵션이 추가되었습니다.');
-    }
-
-    function duplicateOption(groupId, optId) {
-      const g = getActiveCalcTab()?.groups.find(x => x.id === groupId);
-      const o = g?.options.find(x => x.id === optId);
-      if (!g || !o) return;
-      const copy = JSON.parse(JSON.stringify(o));
-      copy.id = uid('opt');
-      copy.name = `${o.name} (복사)`;
-      copy.isFinal = false;
-      g.options.push(copy);
-      saveCalcData();
-      renderCalc(false);
-      showToast('옵션이 복제되었습니다.');
-    }
-
-    async function deleteOption(groupId, optId) {
-      const g = getActiveCalcTab()?.groups.find(x => x.id === groupId);
-      if (!g) return;
-      if (g.options.length <= 1) {
-        await showCustomDialog({ title: '삭제 불가', message: '물건당 최소 1개의 옵션은 유지해야 합니다.', mode: 'alert' });
-        return;
-      }
-      g.options = g.options.filter(o => o.id !== optId);
-      saveCalcData();
-      renderCalc(false);
-      showToast('옵션이 삭제되었습니다.');
-    }
-
-    function toggleFinalOption(groupId, optId, evt) {
-      const g = getActiveCalcTab()?.groups.find(x => x.id === groupId);
-      const o = g?.options.find(x => x.id === optId);
-      if (!g || !o) return;
-      const nextState = !o.isFinal;
-      g.options.forEach(x => { x.isFinal = false; });
-      o.isFinal = nextState;
-      saveCalcData();
-      renderCalc(false);
-      if (nextState) {
-        const cx = evt?.clientX || window.innerWidth / 2;
-        const cy = evt?.clientY || window.innerHeight * 0.35;
-        fireConfetti(cx, cy, 48);
-        showToast(`★ '${o.name}' 최종 입찰가로 확정되었습니다!`);
-      } else {
-        showToast('최종 확정이 해제되었습니다.');
-      }
-    }
-
-    function updateOptionField(groupId, optId, field, value) {
-      const o = getActiveCalcTab()?.groups.find(x => x.id === groupId)?.options.find(x => x.id === optId);
-      if (!o) return;
-      o[field] = value;
-      saveCalcData();
-    }
-
-    function updateOptionNumber(groupId, optId, field, rawVal) {
-      const o = getActiveCalcTab()?.groups.find(x => x.id === groupId)?.options.find(x => x.id === optId);
-      if (!o) return;
-      o[field] = Math.max(0, parseNum(rawVal));
-      saveCalcData();
-      renderCalc(false);
-    }
-
-    function updateManualBid(groupId, optId, rawVal) {
-      const g = getActiveCalcTab()?.groups.find(x => x.id === groupId);
-      const o = g?.options.find(x => x.id === optId);
-      if (!g || !o) return;
-      const val = Math.max(0, parseNum(rawVal));
-      o.manualBid = val;
-      const targetSale = Number(o.targetSale) || Number(g.targetSale) || 0;
-      if (targetSale > 0) o.bidPct = Number(((val / targetSale) * 100).toFixed(1));
-      saveCalcData();
-      renderCalc(false);
-    }
-
-    function updateInteriorField(groupId, optId, key, rawVal) {
-      const o = getActiveCalcTab()?.groups.find(x => x.id === groupId)?.options.find(x => x.id === optId);
-      if (!o) return;
-      if (!o.interior) o.interior = {};
-      o.interior[key] = Math.max(0, parseNum(rawVal));
-      saveCalcData();
-      renderCalc(false);
-    }
-
-    function updateOptionRate(groupId, optId, field, rawVal) {
-      const o = getActiveCalcTab()?.groups.find(x => x.id === groupId)?.options.find(x => x.id === optId);
-      if (!o) return;
-      o[field] = Math.max(0, parseNum(rawVal));
-      saveCalcData();
-      renderCalc(false);
-    }
-
-    function toggleOptionAccordion(groupId, optId, flag) {
-      const o = getActiveCalcTab()?.groups.find(x => x.id === groupId)?.options.find(x => x.id === optId);
-      if (!o) return;
-      o[flag] = !o[flag];
-      saveCalcData(true);
-      renderCalc(false);
-    }
-
-    // 입찰가 계산기 -> 경매일지 연동 (일지로 보내기)
-    async function sendGroupToLog(groupId) {
-      const g = getActiveCalcTab()?.groups.find(x => x.id === groupId);
-      if (!g) return;
-      const chosen = g.options.find(o => o.isFinal) || g.options[0];
-      const c = chosen ? computeOption(g, chosen) : { bidPrice: 0 };
-
-      const existing = logState.properties.find(p => g.caseNo && p.caseNo === g.caseNo);
-      if (existing) {
-        existing.bidAmount = c.bidPrice;
-        if (g.address && !existing.name.includes(g.address.slice(0, 6))) {
-          existing.name = `${g.caseNo} ${g.address.split(' ').slice(-2).join(' ')}`.trim();
-        }
-        logState.activePropertyId = existing.id;
-        showToast(`기존 경매일지 물건('${existing.name}')의 입찰가를 업데이트했습니다.`);
-      } else {
-        const newId = uid('prop');
-        const label = g.address ? `${g.caseNo} ${g.address.split(' ').slice(-2).join(' ')}` : (g.caseNo || '신규 입찰 물건');
+        const label = g.address ? `${g.caseNo} ${g.address.split(' ').slice(-2).join(' ')}`.trim() : (g.caseNo || '신규 입찰 물건');
         logState.properties.unshift({
           id: newId,
-          name: label.trim(),
+          name: label,
           caseNo: g.caseNo || '',
           status: '입찰준비',
           bidAmount: c.bidPrice
         });
         logState.activePropertyId = newId;
-        showToast(`'${label.trim()}' 물건을 경매일지에 등록했습니다!`);
+        showToast(`'${label}' 물건을 경매일지에 등록했습니다!`);
       }
       saveLogData();
-      fireConfetti(window.innerWidth / 2, window.innerHeight * 0.3, 40);
+      fireConfetti(window.innerWidth / 2, window.innerHeight * 0.35, 36);
       switchAppMode('log');
+    }
+
+    // 입찰가 계산기 -> 대출비교 연동 (새 물건으로 자동 등록 또는 기존 동일 물건 업데이트)
+    function sendGroupToLoan(groupId) {
+      const g = getActiveCalcTab()?.groups.find(x => x.id === groupId);
+      if (!g) return;
+      const chosen = g.options.find(o => o.isFinal) || g.options[0];
+      const c = chosen ? computeOption(g, chosen) : { bidPrice: 0 };
+      const priceMan = Math.max(100, Math.round((c.bidPrice || 0) / 10000));
+      const label = g.address ? `${g.caseNo} ${g.address.split(' ').slice(-2).join(' ')}`.trim() : (g.caseNo || '입찰 물건');
+
+      const existing = loanPresets.find(p => p.title.trim() === label);
+      if (existing) {
+        loanActivePresetId = existing.id;
+        loanState = migrateLoanState(existing.state);
+      } else {
+        const nextState = migrateLoanState(null);
+        const newEntry = {
+          id: uid('lp'),
+          title: label,
+          savedAt: new Date().toLocaleDateString('ko-KR'),
+          state: nextState
+        };
+        loanPresets.unshift(newEntry);
+        loanActivePresetId = newEntry.id;
+        loanState = nextState;
+      }
+
+      loanState.propertyName = label;
+      loanState.propertyPrice = priceMan;
+      if (loanState.autoAcqCost) loanState.acqCost = Math.round(priceMan * 0.014);
+      loanState.loans.forEach((l, i) => {
+        const ltv = i === 0 ? 0.7 : (i === 1 ? 0.8 : 0.9);
+        l.limit = Math.round(priceMan * ltv);
+      });
+      saveLoanData();
+      showToast(`'${label}' (${formatLoanManwonKorean(priceMan)})을 대출비교에 추가했습니다!`);
+      switchAppMode('loan');
+    }
+
+    // =========================================================================
+    // 3.5. PART 3: 대출비교계산기 (LOAN COMPARISON ENGINE)
+    // =========================================================================
+    const LOAN_PALETTE = [
+      { id: 'A', color: '#0f766e', label: '청록' },
+      { id: 'B', color: '#d97706', label: '주황' },
+      { id: 'C', color: '#7c3aed', label: '보라' },
+      { id: 'D', color: '#2563eb', label: '파랑' },
+      { id: 'E', color: '#e11d48', label: '빨강' },
+      { id: 'F', color: '#16a34a', label: '초록' },
+      { id: 'G', color: '#db2777', label: '핑크' },
+      { id: 'H', color: '#475569', label: '차콜' }
+    ];
+
+    const DEFAULT_LOAN_STATE = {
+      propertyName: '창녕 코아루더파크 84㎡',
+      propertyPrice: 35000,
+      holdingMonths: 6,
+      chartMaxMonths: 36,
+      acqCost: 490,
+      autoAcqCost: true,
+      depositRate: 4.0,
+      loans: [
+        { id: 'A', name: '대출 A', color: '#0f766e', rate: 4.3, feeRate: 1.4, feeMonths: 36, feeMethod: 'sliding', repaymentMethod: 'bullet', loanTermMonths: 360, showAdvanced: false, limit: 24000 },
+        { id: 'B', name: '대출 B', color: '#d97706', rate: 5.8, feeRate: 0.5, feeMonths: 12, feeMethod: 'sliding', repaymentMethod: 'bullet', loanTermMonths: 360, showAdvanced: false, limit: 28000 },
+        { id: 'C', name: '대출 C', color: '#7c3aed', rate: 7.0, feeRate: 0.0, feeMonths: 36, feeMethod: 'sliding', repaymentMethod: 'bullet', loanTermMonths: 360, showAdvanced: false, limit: 31500 }
+      ]
+    };
+
+    const LOAN_HELP_CONTENTS = {
+      deposit_rate: {
+        title: '예금 금리 (기회비용) 설정',
+        html: `<p>대출 한도가 다를 때 추가로 남게 되는 <strong>여유 현금의 가치</strong>를 계산하기 위한 연 이자율(%)입니다.</p><p>가장 적은 대출을 기준(0원)으로 잡고, 대출을 더 많이 받아 통장에 남은 차액을 파킹통장/예금에 넣었을 때 얻는 이자 수익을 차감해 비교합니다.</p>`
+      },
+      extra_cash: {
+        title: '여유자금 (대출 차액)',
+        html: `<p>비교 중인 대출 중 <strong>가장 적은 대출액을 기준</strong>으로, 해당 대출을 선택함으로써 추가로 손에 쥐게 되는 현금입니다.</p>`
+      },
+      deposit_benefit: {
+        title: '예금 이자 (기회비용 이익)',
+        html: `<p>확보한 <strong>여유자금 × 예금금리 × 보유기간</strong>으로 계산된 이자 수익입니다. 이 금액만큼 대출 비용을 상쇄합니다.</p>`
+      },
+      real_cost: {
+        title: '실질 총비용',
+        html: `<div class="p-3 rounded-2xl bg-teal-50 dark:bg-teal-950/50 border border-teal-200 dark:border-teal-800 font-bold text-teal-900 dark:text-teal-200 text-xs">실질 총비용 = (누적 이자 + 중도상환수수료) - 예금 이자(기회비용)</div><p>대출 이자와 예금 이자 수익의 차이를 반영해 실제로 사라지는 순비용을 보여줍니다.</p>`
+      },
+      repayment_all: {
+        title: '4대 상환 방식 & 기회비용 핵심 팁',
+        html: `<div class="space-y-2.5 text-xs sm:text-sm">
+          <div class="p-3 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/50"><strong>💡 대출을 많이 받아도 유리할 수 있는 이유:</strong> 남은 현금을 예금으로 굴려 이자를 벌면 (대출금리 - 예금금리) 마진만큼만 실제 비용이 발생합니다.</div>
+          <div class="p-3 rounded-2xl bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10"><strong>1. 만기일시상환:</strong> 매달 이자만 납부. 단기 매도·경매 자금 회전에 가장 유리합니다.</div>
+          <div class="p-3 rounded-2xl bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10"><strong>2. 원리금균등:</strong> 매월 (원금+이자) 합계가 동일. 원금이 줄어 총이자가 소폭 절감됩니다.</div>
+          <div class="p-3 rounded-2xl bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10"><strong>3. 원금균등(체감식):</strong> 원금을 똑같이 나누어 상환. 초기 월 납입 부담은 크지만 총이자는 최소입니다.</div>
+          <div class="p-3 rounded-2xl bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10"><strong>4. 체증식분할:</strong> 초기 원금 상환을 최소화하고 점차 늘리는 방식. 단기 보유 시 만기일시와 유사합니다.</div>
+        </div>`
+      },
+      property_name: { title: '아파트 / 물건명 메모', html: `<p>비교하려는 물건명이나 사건번호를 입력합니다. 수정 즉시 자동 저장됩니다.</p>` },
+      property_price: { title: '낙찰가 / 매수가 (만원)', html: `<p>만원 단위로 입력합니다. (예: 3억 5천만 → <b>35000</b>) 취득세와 대출별 필요 현금 계산의 기준이 됩니다.</p>` },
+      holding_months: { title: '매도까지 보유기간 (개월)', html: `<p>대출 실행일부터 매도(완납)까지 예상 기간입니다. 하단 그래프의 세로 점선을 드래그해도 실시간 변경됩니다.</p>` },
+      acq_cost: { title: '취득·등록세 + 법무비', html: `<p>통상 매수가의 약 1.4%로 자동 계산되며 직접 수정할 수 있습니다.</p>` },
+      interest_rate: { title: '대출 금리 (연 %)', html: `<p>연간 대출 이자율(%)입니다. 매월 잔여 원금 × (연금리 ÷ 12)로 계산합니다.</p>` },
+      early_fee_rate: { title: '중도상환 수수료 (%)', html: `<p>부과기간 내 조기 상환 시 잔여 원금에 부과되는 수수료율입니다. 체감식은 남은 기간에 비례해 감소합니다.</p>` },
+      fee_months: { title: '수수료 부과기간 (개월)', html: `<p>보통 36개월(3년) 또는 12개월(1년)이며, 보유기간이 이를 넘으면 수수료는 0원이 됩니다.</p>` },
+      fee_method: { title: '부과 방식 (체감식 vs 고정식)', html: `<p><strong>체감식:</strong> 남은 기간에 비례해 수수료 감소 (은행 표준).<br/><strong>고정식:</strong> 기간 감면 없이 약정 요율 전체 부과.</p>` },
+      loan_term: { title: '총 대출만기 (개월)', html: `<p>분할상환 시 매달 갚을 원금 계산 기준 만기(예: 30년 = 360개월)입니다.</p>` },
+      loan_limit: { title: '대출 한도 (만원)', html: `<p>실제 실행받을 대출 원금(만원)입니다. 60~90% 버튼으로 LTV를 빠르게 입력할 수 있습니다.</p>` },
+      required_cash: { title: '필요 현금 (실투자금)', html: `<p><strong>낙찰가 + 취득·법무비 - 대출 한도</strong>로 계산되는 잔금일 필요 자기자본입니다.</p>` },
+      monthly_payment: { title: '월 평균 납입금 / 누적 지출', html: `<p>보유기간 동안 매월 통장에서 나가는 평균 금액(원금+이자)과 누적 총 지출(원금+이자+수수료)입니다.</p>` },
+      result_summary: { title: '비교 결과 해석', html: `<p>실질 총비용(이자+수수료-예금이자)이 가장 적은 대출에 <strong>추천</strong> 배지가 표시됩니다.</p>` },
+      chart_guide: { title: '그래프 사용법', html: `<p>우측 상단 버튼으로 12~60개월 구간을 확대하고, 세로 점선을 좌우로 드래그해 개월별 실질비용을 비교할 수 있습니다.</p>` },
+      matrix_guide: { title: '매도 시점 비교 매트릭스', html: `<p>3·6·12·24·36개월 시점별 최저 비용 대출을 한눈에 확인합니다.</p>` }
+    };
+
+    function migrateLoanState(raw) {
+      if (!raw || typeof raw !== 'object' || !Array.isArray(raw.loans) || raw.loans.length < 2) {
+        return JSON.parse(JSON.stringify(DEFAULT_LOAN_STATE));
+      }
+      return {
+        ...DEFAULT_LOAN_STATE,
+        ...raw,
+        propertyPrice: Math.max(0, Number(raw.propertyPrice) || 35000),
+        holdingMonths: Math.max(1, parseInt(raw.holdingMonths, 10) || 6),
+        chartMaxMonths: Math.max(12, parseInt(raw.chartMaxMonths, 10) || 36),
+        acqCost: Math.max(0, Number(raw.acqCost) || 0),
+        autoAcqCost: raw.autoAcqCost !== undefined ? Boolean(raw.autoAcqCost) : true,
+        depositRate: raw.depositRate !== undefined ? Number(raw.depositRate) : 4.0,
+        loans: raw.loans.map((l, idx) => ({
+          id: l?.id || LOAN_PALETTE[idx % LOAN_PALETTE.length].id,
+          name: l?.name || `대출 ${idx + 1}`,
+          color: l?.color || LOAN_PALETTE[idx % LOAN_PALETTE.length].color,
+          rate: Math.max(0, Number(l?.rate) || 0),
+          feeRate: Math.max(0, Number(l?.feeRate) || 0),
+          feeMonths: Math.max(0, parseInt(l?.feeMonths, 10) || 0),
+          feeMethod: l?.feeMethod === 'fixed' ? 'fixed' : 'sliding',
+          repaymentMethod: ['bullet', 'epi', 'ep', 'graduated'].includes(l?.repaymentMethod) ? l.repaymentMethod : 'bullet',
+          loanTermMonths: Math.max(12, parseInt(l?.loanTermMonths, 10) || 360),
+          showAdvanced: Boolean(l?.showAdvanced),
+          limit: Math.max(0, Number(l?.limit) || 0)
+        }))
+      };
+    }
+
+    function migrateLoanPresets(raw) {
+      if (!Array.isArray(raw) || raw.length === 0) {
+        return [{
+          id: 'sample_loan_1',
+          title: DEFAULT_LOAN_STATE.propertyName,
+          savedAt: new Date().toLocaleDateString('ko-KR'),
+          state: JSON.parse(JSON.stringify(DEFAULT_LOAN_STATE))
+        }];
+      }
+      return raw.map(p => ({
+        id: p?.id || uid('lp'),
+        title: String(p?.title || '이름 없는 물건'),
+        savedAt: String(p?.savedAt || ''),
+        state: migrateLoanState(p?.state)
+      }));
+    }
+
+    function loadLoanState() {
+      try {
+        const raw = localStorage.getItem(LOAN_STORAGE_KEY);
+        if (raw) return migrateLoanState(JSON.parse(raw));
+      } catch (e) { console.error(e); }
+      return migrateLoanState(null);
+    }
+
+    function loadLoanPresets() {
+      try {
+        const raw = localStorage.getItem(LOAN_PRESETS_KEY);
+        if (raw) return migrateLoanPresets(JSON.parse(raw));
+      } catch (e) { console.error(e); }
+      return migrateLoanPresets(null);
+    }
+
+    let loanState = loadLoanState();
+    let loanPresets = loadLoanPresets();
+    let loanActivePresetId = localStorage.getItem(LOAN_ACTIVE_PRESET_KEY) || null;
+    let isDraggingLoanChart = false;
+
+    function ensureActiveLoanPreset() {
+      if (!Array.isArray(loanPresets) || loanPresets.length === 0) {
+        loanPresets = migrateLoanPresets(null);
+      }
+      let active = loanPresets.find(p => p.id === loanActivePresetId);
+      if (!active) {
+        // 기존 작업 중이던 loanState와 이름이 같은 항목 우선 매칭, 없으면 첫 번째 항목 선택
+        const byName = loanPresets.find(p => p.title.trim() === (loanState?.propertyName || '').trim());
+        active = byName || loanPresets[0];
+        loanActivePresetId = active.id;
+      }
+      return active;
+    }
+
+    ensureActiveLoanPreset();
+
+    function saveLoanData(skipAutoSync = false) {
+      const active = ensureActiveLoanPreset();
+      if (active) {
+        active.title = (loanState.propertyName || '이름 없는 물건').trim() || '이름 없는 물건';
+        active.savedAt = new Date().toLocaleDateString('ko-KR');
+        active.state = JSON.parse(JSON.stringify(loanState));
+      }
+      localStorage.setItem(LOAN_STORAGE_KEY, JSON.stringify(loanState));
+      localStorage.setItem(LOAN_PRESETS_KEY, JSON.stringify(loanPresets));
+      if (loanActivePresetId) localStorage.setItem(LOAN_ACTIVE_PRESET_KEY, loanActivePresetId);
+      else localStorage.removeItem(LOAN_ACTIVE_PRESET_KEY);
+      renderLoanPropertyTabs();
+      if (!skipAutoSync) triggerAutoPushIfEnabled();
+    }
+
+    function formatLoanManwonKorean(manwon, includeUnit = true) {
+      const val = Math.round(Number(manwon) || 0);
+      if (val === 0) return includeUnit ? '0만원' : '0';
+      const absVal = Math.abs(val);
+      const sign = val < 0 ? '-' : '';
+      const eok = Math.floor(absVal / 10000);
+      const remMan = absVal % 10000;
+      const parts = [];
+      if (eok > 0) parts.push(`${eok.toLocaleString('ko-KR')}억`);
+      if (remMan > 0) parts.push(`${remMan.toLocaleString('ko-KR')}만`);
+      return sign + parts.join(' ') + (includeUnit ? '원' : '');
+    }
+
+    function formatLoanManwonShort(manwon) {
+      return `${Math.round(Number(manwon) || 0).toLocaleString('ko-KR')}만원`;
+    }
+
+    function getLoanRepaymentLabel(method) {
+      if (method === 'epi') return '원리금균등';
+      if (method === 'ep') return '원금균등';
+      if (method === 'graduated') return '체증식분할';
+      return '만기일시상환';
+    }
+
+    function calculateLoanAtMonth(loan, targetMonth) {
+      const P = Math.max(0, Number(loan.limit) || 0);
+      const monthlyRate = (Math.max(0, Number(loan.rate) || 0) / 100) / 12;
+      const feeRate = Math.max(0, Number(loan.feeRate) || 0) / 100;
+      const feeMonths = Math.max(0, parseInt(loan.feeMonths, 10) || 0);
+      const totalTerm = Math.max(1, parseInt(loan.loanTermMonths, 10) || 360);
+      const m = Math.max(0, parseInt(targetMonth, 10) || 0);
+
+      if (P === 0 || m === 0) {
+        return { principal: P, cumulativeInterest: 0, principalPaid: 0, remainingBalance: P, earlyFee: 0, totalCost: 0, totalCashOutlay: 0, avgMonthlyPayment: 0 };
+      }
+
+      let balance = P;
+      let cumulativeInterest = 0;
+      let totalCashflowPaid = 0;
+
+      let epiMonthlyPayment = 0;
+      if (loan.repaymentMethod === 'epi') {
+        if (monthlyRate === 0) epiMonthlyPayment = P / totalTerm;
+        else {
+          const factor = Math.pow(1 + monthlyRate, totalTerm);
+          epiMonthlyPayment = P * ((monthlyRate * factor) / (factor - 1));
+        }
+      }
+
+      for (let t = 1; t <= m; t++) {
+        if (balance <= 0) break;
+        const interestForMonth = balance * monthlyRate;
+        let principalForMonth = 0;
+        if (loan.repaymentMethod === 'epi') principalForMonth = Math.max(0, epiMonthlyPayment - interestForMonth);
+        else if (loan.repaymentMethod === 'ep') principalForMonth = P / totalTerm;
+        else if (loan.repaymentMethod === 'graduated') principalForMonth = P * ((2 * t) / (totalTerm * (totalTerm + 1)));
+        if (principalForMonth > balance) principalForMonth = balance;
+        cumulativeInterest += interestForMonth;
+        totalCashflowPaid += interestForMonth + principalForMonth;
+        balance -= principalForMonth;
+      }
+
+      let earlyFee = 0;
+      if (feeMonths > 0 && m < feeMonths && feeRate > 0 && balance > 0) {
+        earlyFee = loan.feeMethod === 'sliding'
+          ? balance * feeRate * Math.max(0, (feeMonths - m) / feeMonths)
+          : balance * feeRate;
+      }
+
+      return {
+        principal: P,
+        cumulativeInterest,
+        principalPaid: P - balance,
+        remainingBalance: balance,
+        earlyFee,
+        totalCost: cumulativeInterest + earlyFee,
+        totalCashOutlay: totalCashflowPaid + earlyFee,
+        avgMonthlyPayment: totalCashflowPaid / m
+      };
+    }
+
+    function syncLoanTopInputs() {
+      const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
+      setVal('loanPropertyName', loanState.propertyName || '');
+      setVal('loanPropertyPrice', loanState.propertyPrice ?? 35000);
+      setVal('loanHoldingMonths', loanState.holdingMonths || 6);
+      setVal('loanHoldingMonthsSlider', Math.min(60, loanState.holdingMonths || 6));
+      setVal('loanAcqCost', loanState.acqCost ?? 490);
+      const autoEl = document.getElementById('loanAutoAcqCost');
+      if (autoEl) autoEl.checked = !!loanState.autoAcqCost;
+      setVal('loanDepositRate', loanState.depositRate ?? 4.0);
+    }
+
+    function renderLoanAll() {
+      ensureActiveLoanPreset();
+      syncLoanTopInputs();
+      renderLoanPropertyTabs();
+      renderLoanCards();
+      updateLoanCalculations(true);
+      refreshIcons();
+    }
+
+    function renderLoanPropertyTabs() {
+      const bar = document.getElementById('loanPropertyTabsBar');
+      if (!bar) return;
+      ensureActiveLoanPreset();
+      bar.innerHTML = loanPresets.map(item => {
+        const active = item.id === loanActivePresetId;
+        const priceTxt = formatLoanManwonKorean(item.state?.propertyPrice || 0, false);
+        return `
+          <button type="button" onclick="selectLoanProperty('${item.id}')"
+            class="px-4 py-2 rounded-2xl text-xs font-extrabold whitespace-nowrap border transition ${active
+              ? 'bg-teal-700 text-white border-transparent shadow-md shadow-teal-700/20'
+              : 'bg-white/85 dark:bg-white/5 text-gray-600 dark:text-gray-300 border-gray-200/80 dark:border-white/10 hover:bg-white dark:hover:bg-white/10'}">
+            ${escapeHTML(item.title)} <span class="opacity-70 ml-1 tabular-nums">${priceTxt}</span>
+          </button>`;
+      }).join('');
+    }
+
+    function selectLoanProperty(id) {
+      const found = loanPresets.find(p => p.id === id);
+      if (!found) return;
+      loanActivePresetId = found.id;
+      loanState = migrateLoanState(found.state);
+      localStorage.setItem(LOAN_STORAGE_KEY, JSON.stringify(loanState));
+      localStorage.setItem(LOAN_ACTIVE_PRESET_KEY, loanActivePresetId);
+      renderLoanAll();
+    }
+
+    async function addNewLoanProperty() {
+      const name = await showCustomDialog({
+        title: '새 대출비교 물건 추가',
+        message: '비교할 물건명 또는 사건번호를 입력하세요.',
+        mode: 'prompt',
+        placeholder: '예: 2026타경52 미르마을아파트'
+      });
+      if (name === null) return;
+      const title = name.trim() || `새 물건 ${loanPresets.length + 1}`;
+      const nextState = migrateLoanState(null);
+      nextState.propertyName = title;
+      const entry = {
+        id: uid('lp'),
+        title,
+        savedAt: new Date().toLocaleDateString('ko-KR'),
+        state: nextState
+      };
+      loanPresets.unshift(entry);
+      loanActivePresetId = entry.id;
+      loanState = nextState;
+      saveLoanData();
+      renderLoanAll();
+      showToast(`'${title}' 물건이 추가되었습니다.`);
+    }
+
+    function duplicateCurrentLoanProperty() {
+      const copyState = JSON.parse(JSON.stringify(loanState));
+      const title = `${(loanState.propertyName || '물건').trim()} (복사)`;
+      copyState.propertyName = title;
+      const entry = {
+        id: uid('lp'),
+        title,
+        savedAt: new Date().toLocaleDateString('ko-KR'),
+        state: copyState
+      };
+      loanPresets.unshift(entry);
+      loanActivePresetId = entry.id;
+      loanState = copyState;
+      saveLoanData();
+      renderLoanAll();
+      showToast(`'${title}' 항목으로 복제되었습니다.`);
+    }
+
+    async function deleteCurrentLoanProperty() {
+      if (loanPresets.length <= 1) {
+        await showCustomDialog({ title: '삭제 불가', message: '최소 1개의 물건은 유지해야 합니다.', mode: 'alert' });
+        return;
+      }
+      const cur = loanPresets.find(p => p.id === loanActivePresetId);
+      const ok = await showCustomDialog({
+        title: '물건 삭제',
+        message: `'${cur?.title || '현재 물건'}' 대출비교 내역을 삭제하시겠습니까?`,
+        mode: 'confirm',
+        confirmText: '삭제'
+      });
+      if (!ok) return;
+      loanPresets = loanPresets.filter(p => p.id !== loanActivePresetId);
+      loanActivePresetId = loanPresets[0].id;
+      loanState = migrateLoanState(loanPresets[0].state);
+      saveLoanData();
+      renderLoanAll();
+      showToast('물건이 삭제되었습니다.');
+    }
+
+    function updateLoanSavedBadge() {
+      const badge = document.getElementById('loanSavedCountBadge');
+      if (badge) badge.textContent = loanPresets.length;
+      const slotBadge = document.getElementById('loanActiveSlotBadge');
+      if (slotBadge) slotBadge.classList.toggle('hidden', !loanActivePresetId);
+    }
+
+    function addLoanItem() {
+      if (loanState.loans.length >= 8) { showToast('비교 대출은 최대 8개까지 추가할 수 있습니다.'); return; }
+      const usedIds = new Set(loanState.loans.map(l => l.id));
+      const usedColors = new Set(loanState.loans.map(l => (l.color || '').toLowerCase()));
+      let nextId = String.fromCharCode(65 + loanState.loans.length);
+      for (const p of LOAN_PALETTE) { if (!usedIds.has(p.id)) { nextId = p.id; break; } }
+      let nextColor = LOAN_PALETTE[loanState.loans.length % LOAN_PALETTE.length].color;
+      for (const p of LOAN_PALETTE) { if (!usedColors.has(p.color.toLowerCase())) { nextColor = p.color; break; } }
+      const last = loanState.loans[loanState.loans.length - 1] || { rate: 5.0, feeRate: 1.0, feeMonths: 36, limit: Math.round((loanState.propertyPrice || 35000) * 0.7) };
+
+      loanState.loans.push({
+        id: nextId,
+        name: `대출 ${nextId}`,
+        color: nextColor,
+        rate: Number((last.rate + 0.3).toFixed(1)),
+        feeRate: last.feeRate,
+        feeMonths: last.feeMonths,
+        feeMethod: 'sliding',
+        repaymentMethod: 'bullet',
+        loanTermMonths: 360,
+        showAdvanced: false,
+        limit: last.limit
+      });
+      renderLoanCards();
+      updateLoanCalculations();
+      showToast(`'대출 ${nextId}' 항목이 추가되었습니다.`);
+    }
+
+    function removeLoanItem(idx) {
+      if (loanState.loans.length <= 2) { showToast('최소 2개의 대출 상품은 유지해야 합니다.'); return; }
+      const name = loanState.loans[idx].name;
+      loanState.loans.splice(idx, 1);
+      renderLoanCards();
+      updateLoanCalculations();
+      showToast(`'${name}' 항목이 삭제되었습니다.`);
+    }
+
+    function updateLoanColor(idx, newColor) {
+      if (!newColor) return;
+      loanState.loans[idx].color = newColor;
+      renderLoanCards();
+      updateLoanCalculations();
+    }
+
+    function toggleLoanAdvanced(idx) {
+      loanState.loans[idx].showAdvanced = !loanState.loans[idx].showAdvanced;
+      renderLoanCards();
+      saveLoanData(true);
+    }
+
+    function renderLoanCards() {
+      const container = document.getElementById('loanCardsContainer');
+      if (!container) return;
+      const countBadge = document.getElementById('loanCountBadge');
+      if (countBadge) countBadge.textContent = `${loanState.loans.length}개 비교 중`;
+
+      const totalReqBase = (Number(loanState.propertyPrice) || 0) + (Number(loanState.acqCost) || 0);
+      const canDelete = loanState.loans.length > 2;
+      const minLimit = Math.min(...loanState.loans.map(l => Number(l.limit) || 0));
+
+      container.innerHTML = loanState.loans.map((loan, idx) => {
+        const reqCash = Math.max(0, totalReqBase - (Number(loan.limit) || 0));
+        const isAmort = loan.repaymentMethod !== 'bullet';
+        const showAdv = !!loan.showAdvanced || isAmort;
+        const extraCash = Math.max(0, (Number(loan.limit) || 0) - minLimit);
+        const curColor = (loan.color || '#0f766e').toLowerCase();
+
+        const swatches = LOAN_PALETTE.map(sw => `
+          <button type="button" onclick="updateLoanColor(${idx}, '${sw.color}')"
+            class="color-dot-btn ${sw.color.toLowerCase() === curColor ? 'color-dot-active' : ''}"
+            style="background-color: ${sw.color}" title="${sw.label}"></button>`).join('');
+
+        return `
+          <div class="glass-panel spotlight-card rounded-3xl p-5 flex flex-col justify-between space-y-4 overflow-hidden" style="border-top: 5px solid ${loan.color}">
+            <div class="space-y-4">
+              <div>
+                <div class="flex items-center justify-between mb-1.5">
+                  <label class="text-xs font-bold text-gray-500 dark:text-gray-400 flex items-center gap-1.5">
+                    <span class="w-2.5 h-2.5 rounded-full" style="background-color: ${loan.color}"></span>
+                    <span>대출 이름</span>
+                    ${isAmort ? `<span class="px-1.5 py-0.5 text-[10px] font-extrabold rounded-md bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300">${getLoanRepaymentLabel(loan.repaymentMethod)}</span>` : ''}
+                  </label>
+                  <div class="flex items-center gap-1">
+                    <span class="text-[11px] font-bold text-gray-400">항목 ${loan.id}</span>
+                    <button type="button" onclick="removeLoanItem(${idx})"
+                      class="no-export p-1.5 rounded-xl ${canDelete ? 'text-gray-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/40' : 'text-gray-300 dark:text-gray-700 cursor-not-allowed'}">
+                      <i data-lucide="trash-2" class="w-4 h-4"></i>
+                    </button>
+                  </div>
+                </div>
+                <input type="text" value="${escapeHTML(loan.name)}" oninput="updateLoanField(${idx}, 'name', this.value)"
+                  class="w-full px-3.5 py-2.5 rounded-2xl bg-gray-100/80 dark:bg-white/5 border border-gray-200/70 dark:border-white/10 text-sm font-extrabold focus:outline-none focus:ring-2 focus:ring-teal-600" />
+
+                <div class="no-export mt-2 flex items-center justify-between px-3 py-1.5 rounded-xl bg-gray-50/90 dark:bg-white/5 border border-gray-200/60 dark:border-white/10">
+                  <span class="text-[11px] font-bold text-gray-400">그래프 색상</span>
+                  <div class="flex items-center gap-1.5">
+                    ${swatches}
+                    <label class="relative inline-flex items-center justify-center w-5 h-5 rounded-full bg-white dark:bg-white/10 border border-gray-300 dark:border-white/20 cursor-pointer">
+                      <span class="text-[10px] font-bold text-gray-600 dark:text-gray-300">+</span>
+                      <input type="color" value="${loan.color}" onchange="updateLoanColor(${idx}, this.value)" class="absolute inset-0 opacity-0 w-full h-full cursor-pointer" />
+                    </label>
+                  </div>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-bold text-gray-500 dark:text-gray-400 mb-1">금리 (연 %) <button type="button" onclick="openLoanHelpModal('interest_rate')" class="q-badge">?</button></label>
+                  <input type="number" step="0.1" min="0" max="30" value="${loan.rate}" oninput="updateLoanField(${idx}, 'rate', this.value)"
+                    class="w-full px-3.5 py-2.5 rounded-2xl bg-gray-100/80 dark:bg-white/5 border border-gray-200/70 dark:border-white/10 text-sm font-extrabold tabular-nums focus:outline-none focus:ring-2 focus:ring-teal-600" />
+                </div>
+                <div>
+                  <label class="block text-xs font-bold text-gray-500 dark:text-gray-400 mb-1">중도수수료 (%) <button type="button" onclick="openLoanHelpModal('early_fee_rate')" class="q-badge">?</button></label>
+                  <input type="number" step="0.1" min="0" max="10" value="${loan.feeRate}" oninput="updateLoanField(${idx}, 'feeRate', this.value)"
+                    class="w-full px-3.5 py-2.5 rounded-2xl bg-gray-100/80 dark:bg-white/5 border border-gray-200/70 dark:border-white/10 text-sm font-extrabold tabular-nums focus:outline-none focus:ring-2 focus:ring-teal-600" />
+                </div>
+              </div>
+
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-bold text-gray-500 dark:text-gray-400 mb-1">부과기간 (개월) <button type="button" onclick="openLoanHelpModal('fee_months')" class="q-badge">?</button></label>
+                  <input type="number" step="1" min="0" max="120" value="${loan.feeMonths}" oninput="updateLoanField(${idx}, 'feeMonths', this.value)"
+                    class="w-full px-3.5 py-2.5 rounded-2xl bg-gray-100/80 dark:bg-white/5 border border-gray-200/70 dark:border-white/10 text-sm font-extrabold tabular-nums focus:outline-none focus:ring-2 focus:ring-teal-600" />
+                </div>
+                <div>
+                  <label class="block text-xs font-bold text-gray-500 dark:text-gray-400 mb-1">부과 방식 <button type="button" onclick="openLoanHelpModal('fee_method')" class="q-badge">?</button></label>
+                  <select onchange="updateLoanField(${idx}, 'feeMethod', this.value)"
+                    class="w-full px-3 py-2.5 rounded-2xl bg-gray-100/80 dark:bg-white/5 border border-gray-200/70 dark:border-white/10 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-teal-600">
+                    <option value="sliding" ${loan.feeMethod === 'sliding' ? 'selected' : ''}>체감식</option>
+                    <option value="fixed" ${loan.feeMethod === 'fixed' ? 'selected' : ''}>고정식</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-2 gap-3 items-start">
+                <div>
+                  <label class="block text-xs font-bold text-gray-500 dark:text-gray-400 mb-1">대출 한도 (만원) <button type="button" onclick="openLoanHelpModal('loan_limit')" class="q-badge">?</button></label>
+                  <input type="number" step="100" min="0" value="${loan.limit}" id="loanLimitInput_${idx}" oninput="updateLoanField(${idx}, 'limit', this.value)"
+                    class="w-full px-3.5 py-2.5 rounded-2xl bg-gray-100/80 dark:bg-white/5 border border-gray-200/70 dark:border-white/10 text-sm font-extrabold tabular-nums focus:outline-none focus:ring-2 focus:ring-teal-600" />
+                  <div class="mt-1"><span id="loanLimitKorean_${idx}" class="text-[11px] font-bold text-gray-400">${formatLoanManwonKorean(loan.limit)}</span></div>
+                  <div class="no-export mt-1.5 flex flex-wrap gap-1">
+                    ${[0.6, 0.7, 0.8, 0.9].map(r => `<button type="button" onclick="setLoanLtv(${idx}, ${r})" class="px-1.5 py-0.5 text-[10px] font-bold bg-gray-100 dark:bg-white/10 hover:bg-teal-50 hover:text-teal-700 rounded-lg text-gray-600 dark:text-gray-300">${Math.round(r*100)}%</button>`).join('')}
+                  </div>
+                </div>
+                <div>
+                  <label class="block text-xs font-bold text-gray-500 dark:text-gray-400 mb-1">필요 현금 (만원) <button type="button" onclick="openLoanHelpModal('required_cash')" class="q-badge">?</button></label>
+                  <div id="loanReqCashBox_${idx}" class="px-3.5 py-2.5 rounded-2xl bg-white/80 dark:bg-black/20 border border-gray-200/80 dark:border-white/10 font-black text-sm tabular-nums text-gray-900 dark:text-white">${Math.round(reqCash).toLocaleString('ko-KR')}</div>
+                  <div class="mt-1"><span id="loanReqCashKorean_${idx}" class="text-[11px] font-extrabold text-teal-600 dark:text-teal-400">${formatLoanManwonKorean(reqCash)}</span></div>
+                  <div id="loanExtraCashBox_${idx}" class="mt-1 text-[11px] font-bold ${extraCash > 0 ? 'text-blue-600 dark:text-blue-400' : 'text-gray-400'}">${extraCash > 0 ? `여유자금 +${formatLoanManwonShort(extraCash)}` : '기준 대출 (여유자금 0원)'}</div>
+                </div>
+              </div>
+
+              <div class="pt-2.5 border-t border-gray-200/60 dark:border-white/10">
+                <div class="flex items-center justify-between">
+                  <button type="button" onclick="toggleLoanAdvanced(${idx})" class="no-export inline-flex items-center gap-1.5 text-xs font-extrabold ${isAmort ? 'text-teal-600 dark:text-teal-400' : 'text-gray-500 dark:text-gray-400'}">
+                    <i data-lucide="${showAdv ? 'chevron-up' : 'chevron-down'}" class="w-3.5 h-3.5"></i>
+                    <span>상환방식 (${getLoanRepaymentLabel(loan.repaymentMethod)})</span>
+                  </button>
+                  <button type="button" onclick="openLoanHelpModal('repayment_all')" class="q-badge">?</button>
+                </div>
+                ${showAdv ? `
+                  <div class="mt-2.5 p-3 rounded-2xl bg-gray-50/90 dark:bg-white/5 border border-gray-200/70 dark:border-white/10 space-y-2">
+                    <div class="grid grid-cols-1 ${isAmort ? 'sm:grid-cols-12' : ''} gap-2">
+                      <div class="${isAmort ? 'sm:col-span-7' : ''}">
+                        <label class="block text-[11px] font-bold text-gray-500 mb-1">상환 방식</label>
+                        <select onchange="updateLoanRepaymentMethod(${idx}, this.value)" class="w-full px-3 py-2 rounded-xl bg-white dark:bg-[#11151e] border border-gray-200 dark:border-white/10 text-xs font-bold">
+                          <option value="bullet" ${loan.repaymentMethod === 'bullet' ? 'selected' : ''}>만기일시상환 (이자만)</option>
+                          <option value="epi" ${loan.repaymentMethod === 'epi' ? 'selected' : ''}>원리금균등분할상환</option>
+                          <option value="ep" ${loan.repaymentMethod === 'ep' ? 'selected' : ''}>원금균등분할상환</option>
+                          <option value="graduated" ${loan.repaymentMethod === 'graduated' ? 'selected' : ''}>체증식분할상환</option>
+                        </select>
+                      </div>
+                      ${isAmort ? `
+                        <div class="sm:col-span-5">
+                          <label class="block text-[11px] font-bold text-gray-500 mb-1">만기(개월)</label>
+                          <input type="number" step="12" min="12" max="600" value="${loan.loanTermMonths}" oninput="updateLoanField(${idx}, 'loanTermMonths', this.value)"
+                            class="w-full px-3 py-2 rounded-xl bg-white dark:bg-[#11151e] border border-gray-200 dark:border-white/10 text-xs font-extrabold tabular-nums" />
+                        </div>` : ''}
+                    </div>
+                  </div>` : ''}
+              </div>
+            </div>
+          </div>`;
+      }).join('');
+      refreshIcons();
+    }
+
+    function updateLoanCalculations(skipAutoSync = false) {
+      saveLoanData(skipAutoSync);
+      const m = Math.max(1, parseInt(loanState.holdingMonths, 10) || 6);
+      const totalReqBase = (Number(loanState.propertyPrice) || 0) + (Number(loanState.acqCost) || 0);
+      const depositRate = Math.max(0, Number(loanState.depositRate) || 0);
+
+      const badge = document.getElementById('loanPropertyBadgeDisplay');
+      if (badge) badge.textContent = loanState.propertyName || '기본 물건 비교';
+      const korEl = document.getElementById('loanPropertyPriceKorean');
+      if (korEl) korEl.textContent = formatLoanManwonKorean(loanState.propertyPrice);
+      const mLabel = document.getElementById('loanHoldingMonthsLabel');
+      if (mLabel) mLabel.textContent = `${m}개월`;
+
+      const minLimit = Math.min(...loanState.loans.map(l => Number(l.limit) || 0));
+      const evaluated = loanState.loans.map((loan, idx) => {
+        const calc = calculateLoanAtMonth(loan, m);
+        const reqCash = Math.max(0, totalReqBase - (Number(loan.limit) || 0));
+        const extraCash = Math.max(0, (Number(loan.limit) || 0) - minLimit);
+        const opportunityGain = extraCash * (depositRate / 100) * (m / 12);
+        const effectiveCost = calc.totalCost - opportunityGain;
+
+        const reqBox = document.getElementById(`loanReqCashBox_${idx}`);
+        const reqKor = document.getElementById(`loanReqCashKorean_${idx}`);
+        const limKor = document.getElementById(`loanLimitKorean_${idx}`);
+        const extraBox = document.getElementById(`loanExtraCashBox_${idx}`);
+        if (reqBox) reqBox.textContent = Math.round(reqCash).toLocaleString('ko-KR');
+        if (reqKor) reqKor.textContent = formatLoanManwonKorean(reqCash);
+        if (limKor) limKor.textContent = formatLoanManwonKorean(loan.limit);
+        if (extraBox) {
+          extraBox.textContent = extraCash > 0 ? `여유자금 +${formatLoanManwonShort(extraCash)}` : '기준 대출 (여유자금 0원)';
+          extraBox.className = `mt-1 text-[11px] font-bold ${extraCash > 0 ? 'text-blue-600 dark:text-blue-400' : 'text-gray-400'}`;
+        }
+        return { loan, idx, reqCash, extraCash, opportunityGain, effectiveCost, ...calc };
+      });
+
+      const sortedByCost = [...evaluated].sort((a, b) => a.effectiveCost - b.effectiveCost);
+      const winner = sortedByCost[0];
+      const second = sortedByCost[1];
+      const diffMan = second ? Math.round(second.effectiveCost - winner.effectiveCost) : 0;
+      const lowestMonthly = [...evaluated].sort((a, b) => a.avgMonthlyPayment - b.avgMonthlyPayment)[0];
+      const monthlyDiff = Math.round(winner.avgMonthlyPayment - lowestMonthly.avgMonthlyPayment);
+
+      const headlineEl = document.getElementById('loanHeadlineSummary');
+      if (headlineEl) {
+        let html = `
+          <div class="p-4 rounded-2xl bg-gray-50/90 dark:bg-white/5 border border-gray-200/70 dark:border-white/10 text-sm sm:text-base font-medium leading-relaxed">
+            <strong class="font-black">${m}개월</strong> 보유 시
+            <strong class="font-black text-teal-700 dark:text-teal-400">${escapeHTML(winner.loan.name)}</strong>이(가)
+            실질 총비용 <strong class="font-black text-teal-700 dark:text-teal-400 underline decoration-teal-500/50 underline-offset-4">${formatLoanManwonShort(winner.effectiveCost)}</strong>으로 가장 저렴합니다.
+            ${second ? `2위(${escapeHTML(second.loan.name)})보다 <strong class="font-black">${formatLoanManwonShort(diffMan)}</strong> 절감됩니다.` : ''}
+          </div>`;
+        if (winner.loan.id !== lowestMonthly.loan.id && monthlyDiff >= 5) {
+          const gap = Math.round(lowestMonthly.effectiveCost - winner.effectiveCost);
+          html += `
+            <div class="p-3.5 rounded-2xl bg-amber-50/80 dark:bg-amber-950/35 border border-amber-200/80 dark:border-amber-800/50 text-xs sm:text-sm text-amber-950 dark:text-amber-200 flex items-start gap-2.5">
+              <span class="px-2 py-0.5 rounded-lg bg-amber-600 text-white font-extrabold text-[11px] shrink-0 mt-0.5">현금흐름 비교</span>
+              <div>실질비용은 <strong>${escapeHTML(winner.loan.name)}</strong>이(가) <strong>${formatLoanManwonShort(gap)}</strong> 유리하지만, 매월 납입액은 <strong>${escapeHTML(lowestMonthly.loan.name)}</strong>이(가) 월 평균 <strong>${formatLoanManwonShort(lowestMonthly.avgMonthlyPayment)}</strong>으로 매달 약 <strong>${formatLoanManwonShort(monthlyDiff)}</strong> 적게 나갑니다.</div>
+            </div>`;
+        }
+        headlineEl.innerHTML = html;
+      }
+
+      const tbody = document.getElementById('loanResultTableBody');
+      if (tbody) {
+        tbody.innerHTML = evaluated.map(item => {
+          const isW = item.loan.id === winner.loan.id;
+          return `
+            <tr class="${isW ? 'bg-emerald-50/70 dark:bg-emerald-950/30 font-bold' : 'hover:bg-gray-50/70 dark:hover:bg-white/5'} transition">
+              <td class="py-3.5 px-3.5 whitespace-nowrap">
+                <div class="flex items-center gap-2">
+                  <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color: ${item.loan.color}"></span>
+                  <span class="font-extrabold">${escapeHTML(item.loan.name)}</span>
+                  ${isW ? '<span class="px-2 py-0.5 text-[10px] font-extrabold bg-teal-700 text-white rounded-md">추천</span>' : ''}
+                </div>
+              </td>
+              <td class="py-3.5 px-2.5 whitespace-nowrap text-xs"><span class="px-2 py-0.5 rounded-lg bg-gray-100 dark:bg-white/10 font-bold">${getLoanRepaymentLabel(item.loan.repaymentMethod)}</span></td>
+              <td class="py-3.5 px-2.5 text-right whitespace-nowrap">${formatLoanManwonKorean(item.loan.limit)}</td>
+              <td class="py-3.5 px-2.5 text-right whitespace-nowrap">${item.extraCash > 0 ? `<span class="text-blue-600 dark:text-blue-400 font-bold">+${formatLoanManwonShort(item.extraCash)}</span>` : '<span class="text-gray-400">0원</span>'}</td>
+              <td class="py-3.5 px-2.5 text-right whitespace-nowrap">
+                <div>${formatLoanManwonShort(item.avgMonthlyPayment)}</div>
+                <div class="text-[11px] text-gray-400">총지출 ${formatLoanManwonShort(item.totalCashOutlay)}</div>
+              </td>
+              <td class="py-3.5 px-2.5 text-right whitespace-nowrap">${formatLoanManwonShort(item.cumulativeInterest)}</td>
+              <td class="py-3.5 px-2.5 text-right whitespace-nowrap">${formatLoanManwonShort(item.earlyFee)}</td>
+              <td class="py-3.5 px-2.5 text-right whitespace-nowrap text-blue-600 dark:text-blue-400 font-bold">${item.opportunityGain > 0 ? `-${formatLoanManwonShort(item.opportunityGain)}` : '0원'}</td>
+              <td class="py-3.5 px-3.5 text-right whitespace-nowrap font-black ${isW ? 'text-teal-700 dark:text-teal-300 text-base' : ''}">${formatLoanManwonShort(item.effectiveCost)}</td>
+            </tr>`;
+        }).join('');
+      }
+
+      renderLoanChart(m);
+      renderLoanMatrix(m);
+    }
+
+    function setLoanChartMaxMonths(maxM) {
+      loanState.chartMaxMonths = maxM;
+      updateLoanCalculations();
+    }
+
+    function stepLoanHoldingMonth(delta) {
+      const nextM = Math.max(1, Math.min(120, (parseInt(loanState.holdingMonths, 10) || 6) + delta));
+      loanState.holdingMonths = nextM;
+      syncLoanTopInputs();
+      if (nextM > loanState.chartMaxMonths) loanState.chartMaxMonths = Math.min(120, Math.ceil(nextM / 12) * 12);
+      updateLoanCalculations();
+    }
+
+    function renderLoanChart(selectedMonth) {
+      const maxPlot = Math.max(loanState.chartMaxMonths || 36, selectedMonth);
+      const depositRate = Math.max(0, Number(loanState.depositRate) || 0);
+      const minLimit = Math.min(...loanState.loans.map(l => Number(l.limit) || 0));
+
+      [12, 24, 36, 60].forEach(z => {
+        const btn = document.getElementById(`loanZoomBtn_${z}`);
+        if (!btn) return;
+        btn.className = maxPlot === z
+          ? 'px-2.5 py-1 rounded-xl text-xs font-extrabold bg-teal-700 text-white shadow-sm'
+          : 'px-2.5 py-1 rounded-xl text-xs font-bold text-gray-500 dark:text-gray-400';
+      });
+
+      const series = loanState.loans.map(loan => {
+        const points = [];
+        const extraCash = Math.max(0, (Number(loan.limit) || 0) - minLimit);
+        for (let t = 0; t <= maxPlot; t++) {
+          const res = calculateLoanAtMonth(loan, t);
+          const opp = extraCash * (depositRate / 100) * (t / 12);
+          points.push({ month: t, cost: res.totalCost, opportunityGain: opp, effectiveCost: res.totalCost - opp });
+        }
+        return { loan, points };
+      });
+
+      const intervals = [];
+      for (let t = 1; t <= maxPlot; t++) {
+        let best = loanState.loans[0], minC = Infinity;
+        series.forEach(s => { if (s.points[t].effectiveCost < minC) { minC = s.points[t].effectiveCost; best = s.loan; } });
+        const last = intervals[intervals.length - 1];
+        if (!last || last.loan.id !== best.id) intervals.push({ start: t, end: t, loan: best });
+        else last.end = t;
+      }
+
+      const badgesEl = document.getElementById('loanIntervalBadges');
+      if (badgesEl) {
+        badgesEl.innerHTML = intervals.map(iv => `
+          <div class="inline-flex items-center rounded-xl bg-white/90 dark:bg-white/5 border border-gray-200/80 dark:border-white/10 overflow-hidden text-xs">
+            <span class="w-1.5 self-stretch" style="background-color: ${iv.loan.color}"></span>
+            <span class="px-2.5 py-1 font-semibold">${iv.start === iv.end ? `${iv.start}개월` : `${iv.start}~${iv.end}개월`}: <strong class="font-extrabold">${escapeHTML(iv.loan.name)} 유리</strong></span>
+          </div>`).join('');
+      }
+
+      const clamped = Math.min(maxPlot, Math.max(1, selectedMonth));
+      const inspectorSorted = series.map(s => ({ loan: s.loan, ...s.points[clamped] })).sort((a, b) => a.effectiveCost - b.effectiveCost);
+      const minSel = inspectorSorted[0].effectiveCost;
+      const inspEl = document.getElementById('loanChartInspector');
+      if (inspEl) {
+        inspEl.innerHTML = `
+          <div class="flex items-center justify-between mb-2">
+            <span class="px-2.5 py-0.5 rounded-lg bg-[#111827] dark:bg-white text-white dark:text-gray-900 text-xs font-extrabold">${clamped}개월 시점</span>
+            <span class="text-xs font-extrabold text-teal-700 dark:text-teal-400">최저: ${escapeHTML(inspectorSorted[0].loan.name)} (${formatLoanManwonShort(minSel)})</span>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+            ${series.map(s => {
+              const pt = s.points[clamped];
+              const isBest = Math.abs(pt.effectiveCost - minSel) < 0.01;
+              const diff = Math.round(pt.effectiveCost - minSel);
+              return `
+                <div class="p-2.5 rounded-xl bg-white dark:bg-[#11151e] border ${isBest ? 'border-teal-600 ring-1 ring-teal-600/30' : 'border-gray-200/70 dark:border-white/10'}">
+                  <div class="flex items-center justify-between gap-1 mb-0.5">
+                    <div class="flex items-center gap-1.5 min-w-0">
+                      <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color: ${s.loan.color}"></span>
+                      <span class="text-xs font-extrabold truncate">${escapeHTML(s.loan.name)}</span>
+                    </div>
+                    ${isBest ? '<span class="text-[10px] font-black text-teal-600">1위</span>' : `<span class="text-[10px] font-bold text-gray-400">+${diff.toLocaleString('ko-KR')}만</span>`}
+                  </div>
+                  <div class="text-sm font-black tabular-nums ${isBest ? 'text-teal-700 dark:text-teal-300' : ''}">${formatLoanManwonShort(pt.effectiveCost)}</div>
+                </div>`;
+            }).join('')}
+          </div>`;
+      }
+
+      const svgW = 680, svgH = 340, padL = 56, padR = 84, padT = 30, padB = 38;
+      const plotW = svgW - padL - padR, plotH = svgH - padT - padB;
+      let maxC = 500, minC = 0;
+      series.forEach(s => s.points.forEach(pt => { if (pt.effectiveCost > maxC) maxC = pt.effectiveCost; if (pt.effectiveCost < minC) minC = pt.effectiveCost; }));
+      const yRange = maxC - minC;
+      const yStep = yRange <= 1000 ? 250 : yRange <= 2500 ? 500 : yRange <= 5000 ? 1000 : 5000;
+      const yMax = Math.ceil(maxC / yStep) * yStep;
+      const yMin = Math.floor(minC / yStep) * yStep;
+      const totalY = Math.max(1, yMax - yMin);
+      const xToPx = (m) => padL + (m / maxPlot) * plotW;
+      const yToPx = (c) => padT + plotH - ((c - yMin) / totalY) * plotH;
+
+      let gridHtml = '';
+      for (let i = 0; i <= 4; i++) {
+        const val = Math.round(yMin + (totalY / 4) * i);
+        const y = yToPx(val);
+        gridHtml += `<line x1="${padL}" y1="${y}" x2="${svgW - padR}" y2="${y}" stroke="${val === 0 ? '#94a3b8' : 'rgba(148,163,184,0.28)'}" stroke-width="${val === 0 ? '1.5' : '1'}" stroke-dasharray="${val === 0 ? '4 4' : ''}" />
+          <text x="${padL - 8}" y="${y + 4}" text-anchor="end" fill="#94a3b8" font-size="11" font-weight="${val === 0 ? 'bold' : 'normal'}">${val.toLocaleString('ko-KR')}</text>`;
+      }
+
+      let xHtml = '';
+      const xStep = maxPlot <= 12 ? 2 : maxPlot <= 24 ? 4 : maxPlot <= 36 ? 6 : 10;
+      for (let m = 0; m <= maxPlot; m += xStep) {
+        const x = xToPx(m);
+        xHtml += `<line x1="${x}" y1="${padT + plotH}" x2="${x}" y2="${padT + plotH + 4}" stroke="#94a3b8" stroke-width="1" />
+          <text x="${x}" y="${svgH - 10}" text-anchor="middle" fill="#94a3b8" font-size="11">${m === 0 ? '0' : m + '개월'}</text>`;
+      }
+
+      const selX = xToPx(clamped);
+      const vLineHtml = `
+        <line x1="${selX}" y1="${padT}" x2="${selX}" y2="${padT + plotH}" stroke="#0f766e" stroke-width="2" stroke-dasharray="4 4" />
+        <rect x="${selX - 32}" y="${padT - 22}" width="64" height="20" rx="6" fill="#0f766e" />
+        <text x="${selX}" y="${padT - 9}" text-anchor="middle" fill="#ffffff" font-size="10.5" font-weight="bold">◀ ${clamped}개월 ▶</text>`;
+
+      const endLabels = series.map(s => {
+        const lastPt = s.points[s.points.length - 1];
+        return { loan: s.loan, x: xToPx(lastPt.month) + 6, y: yToPx(lastPt.effectiveCost) + 4 };
+      }).sort((a, b) => a.y - b.y);
+      for (let i = 1; i < endLabels.length; i++) {
+        if (endLabels[i].y - endLabels[i - 1].y < 14) endLabels[i].y = endLabels[i - 1].y + 14;
+      }
+
+      const pathsHtml = series.map(s => {
+        const d = s.points.map((pt, i) => `${i === 0 ? 'M' : 'L'} ${xToPx(pt.month).toFixed(1)} ${yToPx(pt.effectiveCost).toFixed(1)}`).join(' ');
+        const selPt = s.points[clamped];
+        const lbl = endLabels.find(l => l.loan.id === s.loan.id);
+        return `<path d="${d}" fill="none" stroke="${s.loan.color}" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" />
+          <circle cx="${selX}" cy="${yToPx(selPt.effectiveCost)}" r="5.5" fill="${s.loan.color}" stroke="#ffffff" stroke-width="2" />
+          <text x="${lbl.x}" y="${lbl.y}" fill="${s.loan.color}" font-size="11.5" font-weight="bold">${escapeHTML(s.loan.name)}</text>`;
+      }).join('');
+
+      const wrapper = document.getElementById('loanChartWrapper');
+      if (wrapper) {
+        wrapper.innerHTML = `
+          <svg id="loanInteractiveChartSvg" viewBox="0 0 ${svgW} ${svgH}" class="w-full h-full select-none interactive-chart-svg"
+               data-pad-left="${padL}" data-plot-w="${plotW}" data-max-months="${maxPlot}" data-svg-w="${svgW}">
+            <text x="${padL}" y="${padT - 10}" fill="#94a3b8" font-size="10.5">단위: 만원</text>
+            ${gridHtml}${xHtml}${pathsHtml}${vLineHtml}
+            <rect x="${padL - 10}" y="0" width="${plotW + 20}" height="${svgH}" fill="transparent" />
+          </svg>`;
+        attachLoanChartDrag();
+      }
+    }
+
+    function attachLoanChartDrag() {
+      const svg = document.getElementById('loanInteractiveChartSvg');
+      if (!svg) return;
+      const updateFromX = (clientX) => {
+        const rect = svg.getBoundingClientRect();
+        const svgW = Number(svg.dataset.svgW) || 680;
+        const padL = Number(svg.dataset.padLeft) || 56;
+        const plotW = Number(svg.dataset.plotW) || 540;
+        const maxM = Number(svg.dataset.maxMonths) || 36;
+        const relX = ((clientX - rect.left) / rect.width) * svgW;
+        const ratio = Math.max(0, Math.min(1, (relX - padL) / plotW));
+        const nextM = Math.max(1, Math.round(ratio * maxM));
+        if (nextM !== loanState.holdingMonths) {
+          loanState.holdingMonths = nextM;
+          syncLoanTopInputs();
+          updateLoanCalculations(true);
+        }
+      };
+      svg.onmousedown = (e) => { isDraggingLoanChart = true; updateFromX(e.clientX); };
+      svg.ontouchstart = (e) => { if (e.touches[0]) { isDraggingLoanChart = true; updateFromX(e.touches[0].clientX); } };
+      svg.ontouchmove = (e) => { if (isDraggingLoanChart && e.touches[0]) updateFromX(e.touches[0].clientX); };
+      svg.ontouchend = () => { if (isDraggingLoanChart) { isDraggingLoanChart = false; saveLoanData(); } };
+      window.addEventListener('mousemove', (e) => { if (isDraggingLoanChart) updateFromX(e.clientX); });
+      window.addEventListener('mouseup', () => { if (isDraggingLoanChart) { isDraggingLoanChart = false; saveLoanData(); } });
+    }
+
+    function renderLoanMatrix(selectedMonth) {
+      const milestones = [3, 6, 12, 24, 36];
+      if (!milestones.includes(selectedMonth)) { milestones.push(selectedMonth); milestones.sort((a, b) => a - b); }
+      const depositRate = Math.max(0, Number(loanState.depositRate) || 0);
+      const minLimit = Math.min(...loanState.loans.map(l => Number(l.limit) || 0));
+
+      const colMin = {};
+      milestones.forEach(m => {
+        let best = Infinity;
+        loanState.loans.forEach(l => {
+          const eff = calculateLoanAtMonth(l, m).totalCost - Math.max(0, (Number(l.limit) || 0) - minLimit) * (depositRate / 100) * (m / 12);
+          if (eff < best) best = eff;
+        });
+        colMin[m] = best;
+      });
+
+      const thead = document.getElementById('loanMatrixHead');
+      if (thead) {
+        thead.innerHTML = `<tr class="border-b border-gray-200/70 dark:border-white/10 text-xs font-extrabold text-gray-500 dark:text-gray-400">
+          <th class="py-2.5 pr-2 text-left">대출</th>
+          ${milestones.map(m => `<th class="py-2.5 px-1.5 text-right ${m === selectedMonth ? 'bg-gray-100/90 dark:bg-white/10 text-gray-900 dark:text-white rounded-t-xl' : ''}">${m}개월</th>`).join('')}
+        </tr>`;
+      }
+
+      const tbody = document.getElementById('loanMatrixBody');
+      if (tbody) {
+        tbody.innerHTML = loanState.loans.map(l => {
+          const extra = Math.max(0, (Number(l.limit) || 0) - minLimit);
+          return `<tr>
+            <td class="py-2.5 pr-2 whitespace-nowrap font-extrabold text-xs"><span class="inline-block w-2 h-2 rounded-full mr-1.5" style="background-color:${l.color}"></span>${escapeHTML(l.name)}</td>
+            ${milestones.map(m => {
+              const eff = calculateLoanAtMonth(l, m).totalCost - extra * (depositRate / 100) * (m / 12);
+              const isW = Math.abs(eff - colMin[m]) < 0.01;
+              return `<td class="p-1 text-right whitespace-nowrap ${m === selectedMonth ? 'bg-gray-100/60 dark:bg-white/5' : ''}">
+                <div class="px-2 py-1.5 rounded-xl text-xs ${isW ? 'matrix-winner' : 'text-gray-600 dark:text-gray-300'}">${formatLoanManwonShort(eff)}</div>
+              </td>`;
+            }).join('')}
+          </tr>`;
+        }).join('');
+      }
+
+      const getBestAt = (m) => {
+        let best = loanState.loans[0], minV = Infinity;
+        loanState.loans.forEach(l => {
+          const eff = calculateLoanAtMonth(l, m).totalCost - Math.max(0, (Number(l.limit) || 0) - minLimit) * (depositRate / 100) * (m / 12);
+          if (eff < minV) { minV = eff; best = l; }
+        });
+        return best;
+      };
+      const w3 = getBestAt(3), w24 = getBestAt(24);
+      const foot = document.getElementById('loanMatrixFootnote');
+      if (foot) {
+        foot.innerHTML = w3.id === w24.id
+          ? `단기(3개월)부터 장기(24개월+)까지 전 구간에서 <strong class="text-teal-700 dark:text-teal-400">${escapeHTML(w3.name)}</strong>이(가) 실질비용 기준 가장 유리합니다.`
+          : `매도가 3개월 안팎으로 빠르면 <strong>${escapeHTML(w3.name)}</strong>이(가) 싸고, 24개월 이상 길어지면 <strong class="text-teal-700 dark:text-teal-400">${escapeHTML(w24.name)}</strong>이(가) 유리해집니다.`;
+      }
+    }
+
+    function handleLoanInputChange() { loanState.propertyName = document.getElementById('loanPropertyName').value; updateLoanCalculations(); }
+    function handleLoanPriceChange() {
+      loanState.propertyPrice = Number(document.getElementById('loanPropertyPrice').value) || 0;
+      loanState.autoAcqCost = document.getElementById('loanAutoAcqCost').checked;
+      if (loanState.autoAcqCost) {
+        loanState.acqCost = Math.round(loanState.propertyPrice * 0.014);
+        document.getElementById('loanAcqCost').value = loanState.acqCost;
+      }
+      updateLoanCalculations();
+    }
+    function handleLoanDepositRateChange() { loanState.depositRate = Number(document.getElementById('loanDepositRate').value) || 0; updateLoanCalculations(); }
+    function adjustLoanPrice(delta) {
+      const next = Math.max(0, (Number(loanState.propertyPrice) || 0) + delta);
+      document.getElementById('loanPropertyPrice').value = next;
+      handleLoanPriceChange();
+    }
+    function handleLoanManualAcqChange() {
+      document.getElementById('loanAutoAcqCost').checked = false;
+      loanState.autoAcqCost = false;
+      loanState.acqCost = Number(document.getElementById('loanAcqCost').value) || 0;
+      updateLoanCalculations();
+    }
+    function syncLoanHoldingSlider(val) {
+      const m = Math.max(1, Math.min(120, parseInt(val, 10) || 1));
+      loanState.holdingMonths = m;
+      if (m <= 60) document.getElementById('loanHoldingMonthsSlider').value = m;
+      updateLoanCalculations();
+    }
+    function syncLoanHoldingInput(val) {
+      const m = parseInt(val, 10) || 6;
+      loanState.holdingMonths = m;
+      document.getElementById('loanHoldingMonths').value = m;
+      if (m > loanState.chartMaxMonths) loanState.chartMaxMonths = Math.min(60, Math.ceil(m / 12) * 12);
+      updateLoanCalculations();
+    }
+    function updateLoanField(idx, field, val) {
+      loanState.loans[idx][field] = ['name', 'feeMethod', 'repaymentMethod'].includes(field) ? val : (Number(val) || 0);
+      updateLoanCalculations();
+    }
+    function updateLoanRepaymentMethod(idx, val) {
+      loanState.loans[idx].repaymentMethod = val;
+      renderLoanCards();
+      updateLoanCalculations();
+    }
+    function setLoanLtv(idx, ratio) {
+      const next = Math.round((Number(loanState.propertyPrice) || 0) * ratio);
+      loanState.loans[idx].limit = next;
+      renderLoanCards();
+      updateLoanCalculations();
+    }
+
+    function openLoanHelpModal(key) {
+      const item = LOAN_HELP_CONTENTS[key] || LOAN_HELP_CONTENTS.repayment_all;
+      document.getElementById('loanHelpModalTitle').textContent = item.title;
+      document.getElementById('loanHelpModalBody').innerHTML = item.html;
+      const modal = document.getElementById('loanHelpModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      refreshIcons();
+    }
+    function closeLoanHelpModal() {
+      const modal = document.getElementById('loanHelpModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    async function exportLoanToJpg() {
+      const el = document.getElementById('loanCaptureArea');
+      if (!el || typeof html2canvas !== 'function') { showToast('이미지 변환 라이브러리를 불러오는 중입니다.'); return; }
+      const now = new Date();
+      document.getElementById('loanTimestampDisplay').textContent = `${now.getFullYear()}.${String(now.getMonth()+1).padStart(2,'0')}.${String(now.getDate()).padStart(2,'0')} 기준`;
+      showToast('JPG 이미지를 생성하고 있습니다...');
+      el.classList.add('exporting-jpg');
+      try {
+        await new Promise(r => setTimeout(r, 100));
+        const isDark = document.documentElement.classList.contains('dark');
+        const canvas = await html2canvas(el, { backgroundColor: isDark ? '#0b0e14' : '#f3f6fb', scale: Math.min(2, window.devicePixelRatio || 2), useCORS: true, logging: false });
+        el.classList.remove('exporting-jpg');
+        const safeName = (loanState.propertyName || '대출비교').replace(/[^가-힣a-zA-Z0-9_-]/g, '_');
+        const a = document.createElement('a');
+        a.download = `대출비교_${safeName}_${loanState.holdingMonths}개월.jpg`;
+        a.href = canvas.toDataURL('image/jpeg', 0.94);
+        a.click();
+        showToast('JPG 이미지가 저장되었습니다!');
+      } catch (err) {
+        el.classList.remove('exporting-jpg');
+        showToast('JPG 저장 중 오류가 발생했습니다.');
+      }
     }
 
     // =========================================================================
@@ -3694,6 +4139,12 @@
           calcState = migrateCalcState(await readGistFileJSON(data.files[GIST_CALC_FILE]));
           saveCalcData(true);
         }
+        if (data.files?.[GIST_LOAN_FILE]) {
+          const loanPayload = await readGistFileJSON(data.files[GIST_LOAN_FILE]);
+          if (loanPayload?.loanState) loanState = migrateLoanState(loanPayload.loanState);
+          if (Array.isArray(loanPayload?.loanPresets)) loanPresets = migrateLoanPresets(loanPayload.loanPresets);
+          saveLoanData(true);
+        }
         selectedDateFilter = null;
         selectedCaseFilter = 'ALL';
         newCfg.lastSync = new Date().toLocaleString('ko-KR');
@@ -3701,6 +4152,7 @@
 
         renderLogAll();
         renderCalc(true);
+        renderLoanAll();
         showToast(`원클릭 자동 연결 완료! (일지 물건 ${logState.properties.length}건 · 기록 ${logState.records.length}건)`);
         fireConfetti(window.innerWidth / 2, window.innerHeight * 0.3, 44);
         return true;
@@ -3793,8 +4245,9 @@
           const data = await fetchGistNoCache(gistId, token);
           const hasLog = Boolean(data.files?.[GIST_LOG_FILE]);
           const hasCalc = Boolean(data.files?.[GIST_CALC_FILE]);
+          const hasLoan = Boolean(data.files?.[GIST_LOAN_FILE]);
 
-          if (hasLog || hasCalc) {
+          if (hasLog || hasCalc || hasLoan) {
             const pullConfirm = await showCustomDialog({
               title: '클라우드 데이터 발견',
               message: '기존 클라우드 데이터가 발견되었습니다.\n클라우드 데이터로 불러오시겠습니까?\n(취소를 누르면 현재 기기 데이터를 클라우드에 덮어씁니다)',
@@ -3805,6 +4258,12 @@
             if (pullConfirm) {
               if (hasLog) { logState = migrateLogState(await readGistFileJSON(data.files[GIST_LOG_FILE])); saveLogData(true); }
               if (hasCalc) { calcState = migrateCalcState(await readGistFileJSON(data.files[GIST_CALC_FILE])); saveCalcData(true); }
+              if (hasLoan) {
+                const lp = await readGistFileJSON(data.files[GIST_LOAN_FILE]);
+                if (lp?.loanState) loanState = migrateLoanState(lp.loanState);
+                if (Array.isArray(lp?.loanPresets)) loanPresets = migrateLoanPresets(lp.loanPresets);
+                saveLoanData(true);
+              }
             } else {
               saveGistConfig({ token, gistId, autoSync });
               await pushToGist();
@@ -3816,11 +4275,12 @@
             method: 'POST',
             headers: { Authorization: `token ${token}`, 'Content-Type': 'application/json' },
             body: JSON.stringify({
-              description: 'Auction Suite (경매일지 + 입찰가 계산기 통합 데이터)',
+              description: 'Auction Suite (경매일지 + 입찰가 계산기 + 대출비교 통합 데이터)',
               public: false,
               files: {
                 [GIST_LOG_FILE]: { content: JSON.stringify(logState, null, 2) },
-                [GIST_CALC_FILE]: { content: JSON.stringify(calcState, null, 2) }
+                [GIST_CALC_FILE]: { content: JSON.stringify(calcState, null, 2) },
+                [GIST_LOAN_FILE]: { content: JSON.stringify({ schemaVersion: SCHEMA_VERSION, loanState, loanPresets }, null, 2) }
               }
             })
           });
@@ -3834,6 +4294,7 @@
         saveGistConfig({ token, gistId, autoSync, lastSync: nowStr });
         renderLogAll();
         renderCalc(false);
+        renderLoanAll();
         showToast(`동기화 완료! (일지 물건 ${logState.properties.length}건 · 기록 ${logState.records.length}건)`);
         fireConfetti(window.innerWidth / 2, window.innerHeight * 0.3, 36);
       } catch (err) {
@@ -3857,7 +4318,8 @@
           body: JSON.stringify({
             files: {
               [GIST_LOG_FILE]: { content: JSON.stringify(logState, null, 2) },
-              [GIST_CALC_FILE]: { content: JSON.stringify(calcState, null, 2) }
+              [GIST_CALC_FILE]: { content: JSON.stringify(calcState, null, 2) },
+              [GIST_LOAN_FILE]: { content: JSON.stringify({ schemaVersion: SCHEMA_VERSION, loanState, loanPresets }, null, 2) }
             }
           })
         });
@@ -3893,6 +4355,12 @@
           calcState = migrateCalcState(await readGistFileJSON(data.files[GIST_CALC_FILE]));
           saveCalcData(true);
         }
+        if (data.files?.[GIST_LOAN_FILE]) {
+          const lp = await readGistFileJSON(data.files[GIST_LOAN_FILE]);
+          if (lp?.loanState) loanState = migrateLoanState(lp.loanState);
+          if (Array.isArray(lp?.loanPresets)) loanPresets = migrateLoanPresets(lp.loanPresets);
+          saveLoanData(true);
+        }
         selectedDateFilter = null;
         selectedCaseFilter = 'ALL';
         cfg.token = token;
@@ -3901,6 +4369,7 @@
         saveGistConfig(cfg);
         renderLogAll();
         renderCalc(true);
+        renderLoanAll();
         showToast(`최신 데이터 불러오기 완료! (일지 물건 ${logState.properties.length}건 · 기록 ${logState.records.length}건)`);
       } catch (err) {
         await showCustomDialog({ title: '불러오기 오류', message: err.message, mode: 'alert' });
@@ -3962,7 +4431,7 @@
     }
 
     function exportAllJSON() {
-      const payload = { schemaVersion: SCHEMA_VERSION, logState, calcState };
+      const payload = { schemaVersion: SCHEMA_VERSION, logState, calcState, loanState, loanPresets };
       const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
@@ -3977,12 +4446,14 @@
       const file = e.target.files[0];
       if (!file) return;
       const reader = new FileReader();
-      reader.onload = async function (evt) {
+      reader.onload = async (ev) => {
         try {
-          const parsed = JSON.parse(evt.target.result);
-          if (parsed.logState && parsed.calcState) {
-            logState = migrateLogState(parsed.logState);
-            calcState = migrateCalcState(parsed.calcState);
+          const parsed = JSON.parse(ev.target.result);
+          if (parsed.logState || parsed.calcState || parsed.loanState) {
+            if (parsed.logState) logState = migrateLogState(parsed.logState);
+            if (parsed.calcState) calcState = migrateCalcState(parsed.calcState);
+            if (parsed.loanState) loanState = migrateLoanState(parsed.loanState);
+            if (Array.isArray(parsed.loanPresets)) loanPresets = migrateLoanPresets(parsed.loanPresets);
           } else if (parsed.properties && parsed.records) {
             logState = migrateLogState(parsed);
           } else if (parsed.tabs) {
@@ -3994,8 +4465,10 @@
           selectedCaseFilter = 'ALL';
           saveLogData(true);
           saveCalcData(true);
+          saveLoanData(true);
           renderLogAll();
           renderCalc(true);
+          renderLoanAll();
           closeSyncModal();
           showToast('백업 데이터를 성공적으로 복원했습니다.');
         } catch (err) {
@@ -4007,22 +4480,36 @@
     }
 
     async function resetAllToSample() {
-      const ok = await showCustomDialog({ title: '샘플 초기화', message: '경매일지와 입찰가 계산기 데이터를 모두 초기 샘플 상태로 되돌리시겠습니까?', mode: 'confirm', confirmText: '초기화' });
+      const ok = await showCustomDialog({ title: '샘플 초기화', message: '경매일지, 입찰가 계산기, 대출비교 데이터를 모두 초기 샘플 상태로 되돌리시겠습니까?', mode: 'confirm', confirmText: '초기화' });
       if (!ok) return;
       logState = migrateLogState(null);
       calcState = migrateCalcState(null);
+      loanState = migrateLoanState(null);
+      loanPresets = migrateLoanPresets(null);
+      loanActivePresetId = null;
       selectedDateFilter = null;
       selectedCaseFilter = 'ALL';
       saveLogData(true);
       saveCalcData(true);
+      saveLoanData(true);
       renderLogAll();
       renderCalc(true);
+      renderLoanAll();
       closeSyncModal();
       showToast('샘플 데이터로 초기화되었습니다.');
     }
 
     // 키보드 단축키
     document.addEventListener('keydown', (e) => {
+      const dialogOpen = !document.getElementById('customDialogModal').classList.contains('hidden');
+      if (dialogOpen) {
+        if (e.key === 'Escape') {
+          const cancelBtn = document.getElementById('cdCancelBtn');
+          if (cancelBtn && !cancelBtn.classList.contains('hidden')) cancelBtn.click();
+          else document.getElementById('cdConfirmBtn')?.click();
+        }
+        return;
+      }
       const lightboxOpen = !document.getElementById('photoLightboxModal').classList.contains('hidden');
       if (lightboxOpen) {
         if (e.key === 'Escape') closePhotoLightbox();
@@ -4036,7 +4523,8 @@
         if (currentAppMode === 'log') document.getElementById('searchInput')?.focus();
         else document.getElementById('calcSearchInput')?.focus();
       } else if (e.key === 'Escape') {
-        if (!document.getElementById('recordModal').classList.contains('hidden')) closeRecordModal();
+        if (!document.getElementById('loanHelpModal').classList.contains('hidden')) closeLoanHelpModal();
+        else if (!document.getElementById('recordModal').classList.contains('hidden')) closeRecordModal();
         else if (!document.getElementById('propertyModal').classList.contains('hidden')) closePropertyModal();
         else if (!document.getElementById('syncModal').classList.contains('hidden')) closeSyncModal();
         else if (currentAppMode === 'log' && selectedDateFilter) clearDateFilter();
