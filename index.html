@@ -808,21 +808,41 @@
       </div>
 
       <!-- 물건 선택 바 (선택 즉시 전환 · 수정 즉시 자동 저장) -->
-      <div class="no-export flex items-center justify-between gap-3 flex-wrap">
-        <div class="flex items-center gap-2 overflow-x-auto no-scrollbar py-1" id="loanPropertyTabsBar"></div>
-        <div class="flex items-center gap-1.5 shrink-0">
-          <button type="button" onclick="addNewLoanProperty()" class="px-3.5 py-2 rounded-2xl text-xs font-extrabold bg-white/85 dark:bg-white/5 border border-gray-200/80 dark:border-white/10 hover:bg-white dark:hover:bg-white/10 text-gray-700 dark:text-gray-200 flex items-center gap-1.5">
-            <i data-lucide="plus" class="w-3.5 h-3.5 text-teal-600 dark:text-teal-400"></i>
-            <span>새 물건</span>
-          </button>
-          <button type="button" onclick="duplicateCurrentLoanProperty()" title="현재 물건 복제" class="p-2 rounded-2xl bg-white/85 dark:bg-white/5 border border-gray-200/80 dark:border-white/10 hover:bg-white dark:hover:bg-white/10 text-gray-500 dark:text-gray-300">
-            <i data-lucide="copy" class="w-4 h-4"></i>
-          </button>
-          <button type="button" onclick="deleteCurrentLoanProperty()" title="현재 물건 삭제" class="p-2 rounded-2xl bg-white/85 dark:bg-white/5 border border-gray-200/80 dark:border-white/10 hover:bg-red-50 dark:hover:bg-red-950/40 text-gray-500 hover:text-red-500">
-            <i data-lucide="trash-2" class="w-4 h-4"></i>
-          </button>
+      <section class="no-export glass-panel rounded-3xl p-4 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2.5">
+          <div class="flex flex-wrap items-center gap-2 flex-1 min-w-[220px]">
+            <span id="loanPropertyCountBadge" class="px-2.5 py-1 rounded-xl bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 text-xs font-extrabold tabular-nums shrink-0">총 1건</span>
+            <!-- 빠른 물건 선택 드롭다운 -->
+            <div class="relative flex-1 min-w-[160px] max-w-xs">
+              <select id="loanPropertySelect" onchange="selectLoanProperty(this.value)"
+                class="w-full appearance-none pl-3.5 pr-9 py-2 rounded-2xl bg-gray-100/80 dark:bg-white/5 border border-gray-200/70 dark:border-white/10 text-xs font-extrabold text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-teal-600 cursor-pointer"></select>
+              <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-gray-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+            </div>
+            <!-- 물건명 실시간 검색 -->
+            <div class="relative flex-1 min-w-[140px] max-w-[220px]">
+              <i data-lucide="search" class="w-3.5 h-3.5 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+              <input type="text" id="loanPropertySearch" oninput="renderLoanPropertyTabs()" placeholder="물건명 검색..."
+                class="w-full pl-8 pr-3 py-2 rounded-2xl bg-gray-100/80 dark:bg-white/5 border border-gray-200/70 dark:border-white/10 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-teal-600" />
+            </div>
+          </div>
+
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button type="button" onclick="addNewLoanProperty()" class="px-3.5 py-2 rounded-2xl text-xs font-extrabold bg-teal-700 hover:bg-teal-800 text-white flex items-center gap-1.5 shadow-sm">
+              <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+              <span>새 물건</span>
+            </button>
+            <button type="button" onclick="duplicateCurrentLoanProperty()" title="현재 물건 복제" class="p-2 rounded-2xl bg-gray-100/90 dark:bg-white/10 hover:bg-gray-200/80 dark:hover:bg-white/15 text-gray-600 dark:text-gray-300">
+              <i data-lucide="copy" class="w-4 h-4"></i>
+            </button>
+            <button type="button" onclick="deleteCurrentLoanProperty()" title="현재 물건 삭제" class="p-2 rounded-2xl bg-gray-100/90 dark:bg-white/10 hover:bg-red-50 dark:hover:bg-red-950/40 text-gray-600 hover:text-red-500">
+              <i data-lucide="trash-2" class="w-4 h-4"></i>
+            </button>
+          </div>
         </div>
-      </div>
+
+        <!-- 자동 줄바꿈 물건 칩 목록 (가로 잘림 방지) -->
+        <div id="loanPropertyTabsBar" class="flex flex-wrap items-center gap-2 max-h-32 overflow-y-auto pt-1 pr-1"></div>
+      </section>
 
       <!-- 1. 기본 물건 & 보유기간 설정 -->
       <section class="glass-panel rounded-3xl p-5 sm:p-6">
@@ -4301,17 +4321,44 @@
 
     function renderLoanPropertyTabs() {
       const bar = document.getElementById('loanPropertyTabsBar');
+      const selectEl = document.getElementById('loanPropertySelect');
+      const countBadge = document.getElementById('loanPropertyCountBadge');
+      const searchInput = document.getElementById('loanPropertySearch');
       if (!bar) return;
+
       ensureActiveLoanPreset();
-      bar.innerHTML = loanPresets.map(item => {
+      const keyword = (searchInput?.value || '').trim().toLowerCase();
+
+      if (selectEl) {
+        selectEl.innerHTML = loanPresets.map(item => {
+          const priceTxt = formatLoanManwonKorean(item.state?.propertyPrice || 0, false);
+          return `<option value="${item.id}" ${item.id === loanActivePresetId ? 'selected' : ''}>${escapeHTML(item.title)} (${priceTxt})</option>`;
+        }).join('');
+      }
+
+      const filtered = keyword
+        ? loanPresets.filter(item => (item.title || '').toLowerCase().includes(keyword))
+        : loanPresets;
+
+      if (countBadge) {
+        countBadge.textContent = keyword ? `${filtered.length} / ${loanPresets.length}건` : `총 ${loanPresets.length}건`;
+      }
+
+      if (filtered.length === 0) {
+        bar.innerHTML = `<span class="text-xs text-gray-400 py-1">검색된 물건이 없습니다.</span>`;
+        return;
+      }
+
+      bar.innerHTML = filtered.map(item => {
         const active = item.id === loanActivePresetId;
         const priceTxt = formatLoanManwonKorean(item.state?.propertyPrice || 0, false);
         return `
           <button type="button" onclick="selectLoanProperty('${item.id}')"
-            class="px-4 py-2 rounded-2xl text-xs font-extrabold whitespace-nowrap border transition ${active
+            class="px-3.5 py-1.5 rounded-2xl text-xs font-extrabold border transition flex items-center gap-1.5 max-w-[240px] ${active
               ? 'bg-teal-700 text-white border-transparent shadow-md shadow-teal-700/20'
-              : 'bg-white/85 dark:bg-white/5 text-gray-600 dark:text-gray-300 border-gray-200/80 dark:border-white/10 hover:bg-white dark:hover:bg-white/10'}">
-            ${escapeHTML(item.title)} <span class="opacity-70 ml-1 tabular-nums">${priceTxt}</span>
+              : 'bg-gray-100/80 dark:bg-white/5 text-gray-600 dark:text-gray-300 border-gray-200/70 dark:border-white/10 hover:bg-white dark:hover:bg-white/10'}">
+            <span class="truncate">${escapeHTML(item.title)}</span>
+            <span class="opacity-70 tabular-nums shrink-0">${priceTxt}</span>
           </button>`;
       }).join('');
     }
